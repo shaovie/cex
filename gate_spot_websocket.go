@@ -232,6 +232,7 @@ func (gt *Gate) SpotWsPublicLoop(ch chan<- any) {
 			}
 		} else if msg.Channel == "spot.pong" {
 			gt.spotWsPublicConn.SetReadDeadline(time.Now().Add(pongWait))
+		} else if msg.Channel == "spot.system" {
 		} else {
 			ilog.Error(gt.Name() + " spot.ws.public recv unknown msg: " + string(recv))
 		}
