@@ -81,6 +81,9 @@ func (sa *Safetrade) SpotGetBBO(symbol string) (BestBidAsk, error) {
 		return BestBidAsk{}, errors.New(sa.Name() + " unmarshal error! " + err.Error())
 	}
 	if len(recv.Bids) > 0 && len(recv.Asks) > 0 {
+		if recv.Asks[0][0].Compare(recv.Bids[0][0]) <= 0 {
+			return BestBidAsk{}, errors.New(sa.Name() + " depth crossed!")
+		}
 		return BestBidAsk{
 			Symbol:   symbol,
 			BidPrice: recv.Bids[0][0],

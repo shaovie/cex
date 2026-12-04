@@ -36,6 +36,9 @@ type Safetrade struct {
 	// depth频道推的是增量, 本地按symbol维护盘口; bids降序, asks升序, Min()即最优价
 	spotWsOrderBookBids map[string]*treemap.Map[decimal.Decimal, decimal.Decimal]
 	spotWsOrderBookAsks map[string]*treemap.Map[decimal.Decimal, decimal.Decimal]
+	spotWsOrderBookSeq  map[string]int64
+	spotWsDepthSyncing  map[string]bool
+	spotWsDepthQueue    map[string][]SafetradeDepth
 
 	spotWsPrivateConn      *websocket.Conn
 	spotWsPrivateConnMtx   sync.Mutex
@@ -99,6 +102,9 @@ func (sa *Safetrade) Init() error {
 	sa.spotWsPublicClosed = true
 	sa.spotWsOrderBookBids = make(map[string]*treemap.Map[decimal.Decimal, decimal.Decimal], 16)
 	sa.spotWsOrderBookAsks = make(map[string]*treemap.Map[decimal.Decimal, decimal.Decimal], 16)
+	sa.spotWsOrderBookSeq = make(map[string]int64, 16)
+	sa.spotWsDepthSyncing = make(map[string]bool, 16)
+	sa.spotWsDepthQueue = make(map[string][]SafetradeDepth, 16)
 	sa.spotWsPublicBBOStreams = make(map[string]bool, 4)
 	sa.spotWsPrivateClosed = true
 	return nil

@@ -8,7 +8,95 @@ import (
 	"github.com/shopspring/decimal"
 )
 
+// fromStdTransferType 转from/to: SPOT, UM_FUTURE, CM_FUTURE, MARGIN
+func (gt *Gate) fromStdTransferType(typ string) string {
+	if typ == "SPOT" {
+		return "spot"
+	} else if typ == "UM_FUTURE" || typ == "CM_FUTURE" || typ == "FUTURES" {
+		return "futures"
+	} else if typ == "MARGIN" {
+		return "margin"
+	}
+	return ""
+}
+
 func (gt *Gate) Transfer(symbol, from, to, typ, subAccount string, qty decimal.Decimal) error {
+	if !qty.IsPositive() {
+		return errors.New(gt.Name() + " transfer qty <= 0. =" + qty.String())
+	}
+	path := "/api/v4/wallet/transfers"
+	api := "transfer"
+	var payload string
+	if subAccount != "" {
+		var direction, subAccountType string
+		if typ == "MASTER_TO_SUB" {
+			if from != "SPOT" {
+				return errors.New(gt.Name() + " sub transfer master account must be SPOT!")
+			}
+			direction = "to"
+			subAccountType = gt.fromStdTransferType(to)
+		} else if typ == "SUB_TO_MASTER" {
+			if to != "SPOT" {
+				return errors.New(gt.Name() + " sub transfer master account must be SPOT!")
+			}
+			direction = "from"
+			subAccountType = gt.fromStdTransferType(from)
+		} else if typ == "SUB_INTERNAL" {
+			return errors.New(gt.Name() + " sub transfer needs from and to sub accounts!")
+		} else {
+			return errors.New(gt.Name() + " sub transfer not support type! " + typ)
+		}
+		if subAccountType == "" || subAccountType == "margin" {
+			return errors.New(gt.Name() + " sub transfer not support account type!")
+		}
+		path = "/api/v4/wallet/sub_account_transfers"
+		api = "sub transfer"
+		payload = `{"sub_account":"` + subAccount + `"` +
+			`,"sub_account_type":"` + subAccountType + `"` +
+			`,"currency":"` + symbol + `"` +
+			`,"amount":"` + qty.String() + `"` +
+			`,"direction":"` + direction + `"` +
+			`}`
+	} else {
+		if typ != "NORMAL" {
+			return errors.New(gt.Name() + " transfer not support type! " + typ)
+		}
+		fromType := gt.fromStdTransferType(from)
+		toType := gt.fromStdTransferType(to)
+		if fromType == "" || toType == "" || fromType == toType {
+			return errors.New(gt.Name() + " transfer not support! from=" + from + " to=" + to)
+		}
+		if fromType == "margin" || toType == "margin" {
+			return errors.New(gt.Name() + " margin transfer needs currency pair!")
+		}
+		payload = `{"currency":"` + symbol + `"` +
+			`,"from":"` + fromType + `"` +
+			`,"to":"` + toType + `"` +
+			`,"amount":"` + qty.String() + `"`
+		if fromType == "futures" || toType == "futures" {
+			payload += `,"settle":"` + symbol + `"`
+		}
+		payload += `}`
+	}
+	headers := gt.buildHeaders("POST", path, "", payload)
+	_, resp, err := gt.Post(gtUniEndpoint+path, []byte(payload), gtApiDeadline, headers)
+	if err != nil {
+		return errors.New(gt.Name() + " net error! " + err.Error())
+	}
+	ret := struct {
+		Label string `json:"label,omitempty"`
+		Msg   string `json:"message,omitempty"`
+		TxId  int64  `json:"tx_id,omitempty"`
+	}{}
+	if err = json.Unmarshal(resp, &ret); err != nil {
+		return errors.New(gt.Name() + " " + api + " unmarshal fail! " + err.Error())
+	}
+	if ret.Label != "" {
+		return errors.New(gt.Name() + " " + api + " fail! msg=" + ret.Msg)
+	}
+	if ret.TxId == 0 {
+		return errors.New(gt.Name() + " " + api + " fail!")
+	}
 	return nil
 }
 func (gt *Gate) Withdrawal(symbol, addr, memo, chain string, qty decimal.Decimal) (*WithdrawReturn, error) {

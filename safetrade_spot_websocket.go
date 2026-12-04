@@ -67,6 +67,7 @@ func (sa *Safetrade) stWsPublicEvent(event string, channels []string) {
 		return
 	}
 	streams := make([]string, 0, 4)
+	symbols := make([]string, 0, 4)
 	for _, c := range channels {
 		arr := strings.Split(c, "@")
 		if arr[0] == "bbo" { // 用depth实现
@@ -75,9 +76,7 @@ func (sa *Safetrade) stWsPublicEvent(event string, channels []string) {
 			}
 			for _, v := range strings.Split(arr[1], ",") {
 				if id := sa.getSpotSymbol(v); id != "" {
-					if event == "subscribe" { // 订阅时先取快照打底, 避免在WS读循环里取数把读循环卡住
-						sa.spotWsLoadDepth(v, id)
-					}
+					symbols = append(symbols, v)
 					streams = append(streams, id+".depth")
 				}
 			}
@@ -91,6 +90,18 @@ func (sa *Safetrade) stWsPublicEvent(event string, channels []string) {
 		Streams []string `json:"streams"`
 	}{Event: event, Streams: streams})
 	sa.spotWsPublicConnMtx.Lock()
+	for _, symbol := range symbols {
+		if event == "subscribe" {
+			sa.spotWsPublicBBOStreams[symbol] = true
+		} else {
+			delete(sa.spotWsPublicBBOStreams, symbol)
+		}
+		delete(sa.spotWsOrderBookBids, symbol)
+		delete(sa.spotWsOrderBookAsks, symbol)
+		delete(sa.spotWsOrderBookSeq, symbol)
+		delete(sa.spotWsDepthSyncing, symbol)
+		delete(sa.spotWsDepthQueue, symbol)
+	}
 	sa.spotWsPublicConn.WriteMessage(websocket.TextMessage, req)
 	sa.spotWsPublicConnMtx.Unlock()
 }
@@ -203,7 +214,13 @@ func (sa *Safetrade) spotWsBBOLoop(symbol string, ch chan<- any, exitChan chan s
 }
 func (sa *Safetrade) SpotWsPublicLoop(ch chan<- any) {
 	defer sa.SpotWsPublicClose()
-	defer close(ch)
+	done := make(chan struct{})
+	var syncWg sync.WaitGroup
+	defer func() {
+		close(done)
+		syncWg.Wait()
+		close(ch)
+	}()
 
 	pingInterval := 33 * time.Second
 	pongWait := pingInterval + 2*time.Second
@@ -250,7 +267,8 @@ func (sa *Safetrade) SpotWsPublicLoop(ch chan<- any) {
 		}
 		for k, v := range msg {
 			if strings.HasSuffix(k, ".depth") { // 如 ethbtc.depth
-				sa.spotWsHandleDepth(strings.ToUpper(strings.TrimSuffix(k, ".depth")), v, ch)
+				sa.spotWsHandleDepth(strings.ToUpper(strings.TrimSuffix(k, ".depth")), v,
+					ch, done, &syncWg)
 			} else if k == "success" { // 订阅/取消订阅的回执
 				if !bytes.Contains(v, []byte("subscribe")) {
 					ilog.Error(sa.Name() + " spot.ws.public recv: " + string(v))
@@ -276,18 +294,75 @@ func (sa *Safetrade) SpotWsPublicClose() {
 	}
 }
 
+func (sa *Safetrade) spotWsApplyDepth(bids, asks *treemap.Map[decimal.Decimal, decimal.Decimal],
+	recv *SafetradeDepth) {
+	for _, v := range recv.Bids { // 数量为0表示该价位已撤销
+		if v[1].IsZero() {
+			bids.Remove(v[0])
+		} else {
+			bids.Put(v[0], v[1])
+		}
+	}
+	for _, v := range recv.Asks {
+		if v[1].IsZero() {
+			asks.Remove(v[0])
+		} else {
+			asks.Put(v[0], v[1])
+		}
+	}
+}
+
+func (sa *Safetrade) spotWsPushBBO(symbol string, bidPrice, bidQty, askPrice, askQty decimal.Decimal,
+	ch chan<- any, done <-chan struct{}) {
+	if !bidPrice.IsPositive() || !askPrice.IsPositive() || askPrice.Compare(bidPrice) <= 0 {
+		return
+	}
+	if !sa.spotWsBboAllow(symbol) { // n毫秒内的BBO丢弃
+		return
+	}
+	obd := wsPublicBBOPool.Get().(*BestBidAsk)
+	obd.Symbol = symbol
+	obd.Time = 0 // SafeTrade不提供
+	obd.BidPrice = bidPrice
+	obd.BidQty = bidQty
+	obd.AskPrice = askPrice
+	obd.AskQty = askQty
+	select {
+	case ch <- obd:
+	case <-done:
+		wsPublicBBOPool.Put(obd)
+	}
+}
+
+func (sa *Safetrade) spotWsFailDepthSync(symbol string) {
+	sa.spotWsPublicConnMtx.Lock()
+	delete(sa.spotWsOrderBookBids, symbol)
+	delete(sa.spotWsOrderBookAsks, symbol)
+	delete(sa.spotWsOrderBookSeq, symbol)
+	delete(sa.spotWsDepthQueue, symbol)
+	sa.spotWsDepthSyncing[symbol] = false
+	sa.spotWsPublicConnMtx.Unlock()
+}
+
 // spotWsLoadDepth 取一次盘口快照作为本地底仓(depth频道只推增量)
-func (sa *Safetrade) spotWsLoadDepth(symbol, id string) {
-	_, resp, err := sa.Get(stEndpoint+"/trade/public/markets/"+id+"/depth?limit=20",
+func (sa *Safetrade) spotWsLoadDepth(symbol, id string, ch chan<- any, done <-chan struct{},
+	wg *sync.WaitGroup) {
+	sa.spotWsPublicConnMtx.Lock() // 每轮快照重新开始时丢弃上一轮缓存
+	delete(sa.spotWsDepthQueue, symbol)
+	sa.spotWsPublicConnMtx.Unlock()
+	_, resp, err := sa.Get(stEndpoint+"/trade/public/markets/"+id+"/depth?limit=1000",
 		stApiDeadline, stHttpHeaders)
 	if err != nil {
+		sa.spotWsFailDepthSync(symbol)
 		return
 	}
 	recv := struct {
-		Asks [][2]decimal.Decimal `json:"asks"`
-		Bids [][2]decimal.Decimal `json:"bids"`
+		Asks     [][2]decimal.Decimal `json:"asks"`
+		Bids     [][2]decimal.Decimal `json:"bids"`
+		Sequence int64                `json:"sequence"`
 	}{}
-	if json.Unmarshal(resp, &recv) != nil {
+	if json.Unmarshal(resp, &recv) != nil || recv.Sequence == 0 {
+		sa.spotWsFailDepthSync(symbol)
 		return
 	}
 	bids := treemap.NewWith[decimal.Decimal, decimal.Decimal](func(a, b decimal.Decimal) int {
@@ -307,56 +382,108 @@ func (sa *Safetrade) spotWsLoadDepth(symbol, id string) {
 		}
 	}
 	sa.spotWsPublicConnMtx.Lock()
+	if !sa.spotWsPublicBBOStreams[symbol] {
+		delete(sa.spotWsDepthSyncing, symbol)
+		delete(sa.spotWsDepthQueue, symbol)
+		sa.spotWsPublicConnMtx.Unlock()
+		return
+	}
 	sa.spotWsOrderBookBids[symbol] = bids
 	sa.spotWsOrderBookAsks[symbol] = asks
+	queue := sa.spotWsDepthQueue[symbol]
+	delete(sa.spotWsDepthQueue, symbol)
+	seq := recv.Sequence
+	resync := false
+	for i := range queue {
+		if queue[i].Sequence <= seq {
+			continue
+		}
+		if queue[i].Sequence > seq+1 {
+			resync = true
+			break
+		}
+		sa.spotWsApplyDepth(bids, asks, &queue[i])
+		seq = queue[i].Sequence
+	}
+	if resync {
+		delete(sa.spotWsOrderBookBids, symbol)
+		delete(sa.spotWsOrderBookAsks, symbol)
+		delete(sa.spotWsOrderBookSeq, symbol)
+		sa.spotWsPublicConnMtx.Unlock()
+		select {
+		case <-done:
+			return
+		default:
+		}
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			sa.spotWsLoadDepth(symbol, id, ch, done, wg)
+		}()
+		return
+	}
+	sa.spotWsOrderBookSeq[symbol] = seq
+	sa.spotWsDepthSyncing[symbol] = false
+	var bidPrice, bidQty, askPrice, askQty decimal.Decimal
+	if k, v, ok := bids.Min(); ok {
+		bidPrice, bidQty = k, v
+	}
+	if k, v, ok := asks.Min(); ok {
+		askPrice, askQty = k, v
+	}
 	sa.spotWsPublicConnMtx.Unlock()
+	sa.spotWsPushBBO(symbol, bidPrice, bidQty, askPrice, askQty, ch, done)
 }
-func (sa *Safetrade) spotWsHandleDepth(symbol string, data []byte, ch chan<- any) {
+func (sa *Safetrade) spotWsHandleDepth(symbol string, data []byte, ch chan<- any,
+	done <-chan struct{}, wg *sync.WaitGroup) {
 	recv := SafetradeDepth{}
 	if err := easyjson.Unmarshal(data, &recv); err != nil {
 		ilog.Error(sa.Name() + " spot.ws.public invalid depth msg:" + string(data))
 		return
 	}
 	var bidPrice, bidQty, askPrice, askQty decimal.Decimal
+	id := sa.getSpotSymbol(symbol)
+	if id == "" {
+		return
+	}
 	sa.spotWsPublicConnMtx.Lock()
+	if !sa.spotWsPublicBBOStreams[symbol] {
+		sa.spotWsPublicConnMtx.Unlock()
+		return
+	}
+	if sa.spotWsDepthSyncing[symbol] {
+		sa.spotWsDepthQueue[symbol] = append(sa.spotWsDepthQueue[symbol], recv)
+		sa.spotWsPublicConnMtx.Unlock()
+		return
+	}
 	bids, asks := sa.spotWsOrderBookBids[symbol], sa.spotWsOrderBookAsks[symbol]
-	if bids != nil && asks != nil {
-		for _, v := range recv.Bids { // 数量为0表示该价位已撤销
-			if v[1].IsZero() {
-				bids.Remove(v[0])
-			} else {
-				bids.Put(v[0], v[1])
-			}
-		}
-		for _, v := range recv.Asks {
-			if v[1].IsZero() {
-				asks.Remove(v[0])
-			} else {
-				asks.Put(v[0], v[1])
-			}
-		}
-		if k, v, ok := bids.Min(); ok { // bids降序, Min即最优买价
-			bidPrice, bidQty = k, v
-		}
-		if k, v, ok := asks.Min(); ok { // asks升序, Min即最优卖价
-			askPrice, askQty = k, v
-		}
+	seq := sa.spotWsOrderBookSeq[symbol]
+	if bids == nil || asks == nil || seq == 0 || recv.Sequence > seq+1 {
+		sa.spotWsDepthSyncing[symbol] = true
+		delete(sa.spotWsOrderBookSeq, symbol)
+		delete(sa.spotWsDepthQueue, symbol)
+		sa.spotWsPublicConnMtx.Unlock()
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			sa.spotWsLoadDepth(symbol, id, ch, done, wg)
+		}()
+		return
+	}
+	if recv.Sequence <= seq {
+		sa.spotWsPublicConnMtx.Unlock()
+		return
+	}
+	sa.spotWsOrderBookSeq[symbol] = recv.Sequence
+	sa.spotWsApplyDepth(bids, asks, &recv)
+	if k, v, ok := bids.Min(); ok { // bids降序, Min即最优买价
+		bidPrice, bidQty = k, v
+	}
+	if k, v, ok := asks.Min(); ok { // asks升序, Min即最优卖价
+		askPrice, askQty = k, v
 	}
 	sa.spotWsPublicConnMtx.Unlock()
-	if !bidPrice.IsPositive() || !askPrice.IsPositive() {
-		return
-	}
-	if !sa.spotWsBboAllow(symbol) { // n毫秒内的BBO丢弃
-		return
-	}
-	obd := wsPublicBBOPool.Get().(*BestBidAsk)
-	obd.Symbol = symbol
-	obd.Time = 0 // SafeTrade不提供
-	obd.BidPrice = bidPrice
-	obd.BidQty = bidQty
-	obd.AskPrice = askPrice
-	obd.AskQty = askQty
-	ch <- obd
+	sa.spotWsPushBBO(symbol, bidPrice, bidQty, askPrice, askQty, ch, done)
 }
 
 // = priv channel

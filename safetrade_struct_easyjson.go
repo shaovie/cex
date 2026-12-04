@@ -442,6 +442,12 @@ func easyjsonD00b1f1DecodeGithubComShaovieCex2(in *jlexer.Lexer, out *SafetradeD
 				}
 				in.Delim(']')
 			}
+		case "sequence":
+			if in.IsNull() {
+				in.Skip()
+			} else {
+				out.Sequence = int64(in.Int64())
+			}
 		default:
 			in.SkipRecursive()
 		}
@@ -501,6 +507,11 @@ func easyjsonD00b1f1EncodeGithubComShaovieCex2(out *jwriter.Writer, in Safetrade
 			}
 			out.RawByte(']')
 		}
+	}
+	{
+		const prefix string = ",\"sequence\":"
+		out.RawString(prefix)
+		out.Int64(int64(in.Sequence))
 	}
 	out.RawByte('}')
 }
