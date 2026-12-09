@@ -60,6 +60,7 @@ type Exchanger interface {
 	SpotWsPublicOpen() error
 	// channels: orderbook5@symbolA,symbolB (5档)
 	//           bbo@symbolA,symbolB     // 最优买卖价 只binance,bybit,bbo,okx,gate实现
+	//           depth.N@symbolA,symbolB // N是档位，0表示交易所支持最小档数，99999表示全部深度.
 	//           ticker@symbolA,symbolB     // bigone不支持
 	//           trades@symbolA,symbolB // 仅限bigone,binance
 	// 每个交易所支持的参数数量不同
