@@ -220,6 +220,10 @@ func (h *Http) Put(link string, timeout time.Duration,
 	headers map[string]string) (int, []byte, error) {
 	return h.doRequest(http.MethodPut, link, nil, timeout, headers)
 }
+func (h *Http) PutWithBody(link string, pl []byte, timeout time.Duration,
+	headers map[string]string) (int, []byte, error) {
+	return h.doRequest(http.MethodPut, link, pl, timeout, headers)
+}
 func (h *Http) doRequest(method, link string, pl []byte, timeout time.Duration,
 	headers map[string]string) (int, []byte, error) {
 	buffer := bytes.NewBuffer(pl)
