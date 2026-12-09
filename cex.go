@@ -24,6 +24,12 @@ type Exchanger interface {
 	SpotGetBBO(symbol string) (BestBidAsk, error)
 	// 获取订单簿 depth: 5,10,20,50,100,500,1000,5000 ; 0 使用交易所默认值
 	SpotGetOrderBook(symbol string, depth int64) (*OrderBookDepth, error)
+	// SpotWsPublicDepthMode 返回depth初始快照来自WSS还是REST
+	SpotWsPublicDepthMode() SpotDepthMode
+	// SpotWsPublicDepthFilter 根据lastSeq判断消息应Accept/Skip/Resync, 由交易所内部处理不同序号规则
+	SpotWsPublicDepthFilter(lastSeq int64, depth *Depth) DepthFilterAction
+	// SpotGetDepth 获取应用层维护订单簿所需的初始快照; depth<=0由交易所使用默认值
+	SpotGetDepth(symbol string, depth int64) (*Depth, error)
 	SpotGetAllAssets() (map[string]*SpotAsset, error)
 	IsXStock(symbol /*AAPLxUSD*/ string) bool
 
@@ -63,6 +69,7 @@ type Exchanger interface {
 	SpotWsPublicSetBBOInterval(symbol string, interval int64)
 	SpotWsPublicTickerPoolPut(v any)
 	SpotWsPublicOrderBook5PoolPut(v any)
+	SpotWsPublicDepthPoolPut(v any)
 	SpotWsPublicBBOPoolPut(v any)
 	SpotWsPublicTradePoolPut(v any)
 	// Loop结束时会close(ch)

@@ -27,18 +27,18 @@ type Safetrade struct {
 	debug     bool
 
 	// spot websocket
-	spotWsPublicConn       *websocket.Conn
-	spotWsPublicConnMtx    sync.Mutex
-	spotWsPublicClosed     bool
-	spotWsPublicClosedMtx  sync.RWMutex
-	spotWsPublicBBOStreams map[string]bool
+	spotWsPublicConn      *websocket.Conn
+	spotWsPublicConnMtx   sync.Mutex
+	spotWsPublicClosed    bool
+	spotWsPublicClosedMtx sync.RWMutex
+	spotWsPublicSubKinds  sync.Map // symbol -> bbo/depth订阅类型
 
 	// depth频道推的是增量, 本地按symbol维护盘口; bids降序, asks升序, Min()即最优价
 	spotWsOrderBookBids map[string]*treemap.Map[decimal.Decimal, decimal.Decimal]
 	spotWsOrderBookAsks map[string]*treemap.Map[decimal.Decimal, decimal.Decimal]
 	spotWsOrderBookSeq  map[string]int64
-	spotWsDepthSyncing  map[string]bool
-	spotWsDepthQueue    map[string][]SafetradeDepth
+	spotWsBboSyncing    map[string]bool
+	spotWsBboQueue      map[string][]SafetradeDepth
 
 	spotWsPrivateConn      *websocket.Conn
 	spotWsPrivateConnMtx   sync.Mutex
@@ -100,12 +100,12 @@ func (sa *Safetrade) Debug(v bool) {
 func (sa *Safetrade) Init() error {
 	sa.resetBboThrottle()
 	sa.spotWsPublicClosed = true
+	sa.spotWsPublicSubKinds.Clear()
 	sa.spotWsOrderBookBids = make(map[string]*treemap.Map[decimal.Decimal, decimal.Decimal], 16)
 	sa.spotWsOrderBookAsks = make(map[string]*treemap.Map[decimal.Decimal, decimal.Decimal], 16)
 	sa.spotWsOrderBookSeq = make(map[string]int64, 16)
-	sa.spotWsDepthSyncing = make(map[string]bool, 16)
-	sa.spotWsDepthQueue = make(map[string][]SafetradeDepth, 16)
-	sa.spotWsPublicBBOStreams = make(map[string]bool, 4)
+	sa.spotWsBboSyncing = make(map[string]bool, 16)
+	sa.spotWsBboQueue = make(map[string][]SafetradeDepth, 16)
 	sa.spotWsPrivateClosed = true
 	return nil
 }

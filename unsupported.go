@@ -24,6 +24,13 @@ func (us *Unsupported) SpotGetBBO(symbol string) (BestBidAsk, error) {
 func (us *Unsupported) SpotGetOrderBook(symbol string, depth int64) (*OrderBookDepth, error) {
 	return nil, errors.New("not support")
 }
+func (us *Unsupported) SpotWsPublicDepthMode() SpotDepthMode { return SpotDepthUnknown }
+func (us *Unsupported) SpotWsPublicDepthFilter(lastSeq int64, depth *Depth) DepthFilterAction {
+	return DepthResync
+}
+func (us *Unsupported) SpotGetDepth(symbol string, depth int64) (*Depth, error) {
+	return nil, errors.New("not support")
+}
 func (us *Unsupported) SpotGetAllAssets() (map[string]*SpotAsset, error) {
 	return nil, errors.New("not support")
 }
@@ -67,6 +74,7 @@ func (us *Unsupported) SpotWsPublicSubscribe(channels []string)      {}
 func (us *Unsupported) SpotWsPublicUnsubscribe(channels []string)    {}
 func (us *Unsupported) SpotWsPublicTickerPoolPut(v any)              {}
 func (us *Unsupported) SpotWsPublicOrderBook5PoolPut(v any)          {}
+func (us *Unsupported) SpotWsPublicDepthPoolPut(v any)               {}
 func (us *Unsupported) SpotWsPublicBBOPoolPut(v any)                 {}
 func (us *Unsupported) SpotWsPublicTradePoolPut(v any)               {}
 func (us *Unsupported) SpotWsPublicLoop(ch chan<- any)               {}

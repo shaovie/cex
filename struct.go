@@ -34,6 +34,7 @@ func (m WsRawJSON) MarshalJSON() ([]byte, error) {
 var (
 	wsPublicTickerPool     *sync.Pool
 	wsPublicOrderBook5Pool *sync.Pool
+	wsPublicDepthPool      *sync.Pool
 	wsPublicBBOPool        *sync.Pool
 	wsPublicTradePool      *sync.Pool
 )
@@ -47,6 +48,14 @@ func init() {
 			return &OrderBookDepth{
 				Bids: make([]Ticker, 0, 5),
 				Asks: make([]Ticker, 0, 5),
+			}
+		},
+	}
+	wsPublicDepthPool = &sync.Pool{
+		New: func() any {
+			return &Depth{
+				Bids: make([]DepthLevel, 0, 20),
+				Asks: make([]DepthLevel, 0, 20),
 			}
 		},
 	}
@@ -278,6 +287,45 @@ type OrderBookDepth struct {
 	Time   int64  // msec  0  表示交易所不提供
 	Bids   []Ticker
 	Asks   []Ticker
+}
+type DepthLevel struct {
+	Price string
+	Qty   string
+}
+
+// SpotDepthMode 告诉应用层 depth 初始快照的来源
+type SpotDepthMode int
+
+const (
+	// SpotDepthUnknown 不支持depth或交易所行为未定义
+	SpotDepthUnknown SpotDepthMode = iota
+	// SpotDepthWsSnapshot WSS会推送Snap=true快照, 应用收到快照后设置lastSeq并应用后续增量
+	SpotDepthWsSnapshot
+	// SpotDepthRestSnapshot WSS只推送增量, 应用订阅后调用SpotGetDepth获取快照
+	SpotDepthRestSnapshot
+)
+
+// DepthFilterAction 表示一条Depth消息相对当前lastSeq应如何处理
+type DepthFilterAction uint8
+
+const (
+	// DepthAccept 消息连续, 应用到本地订单簿; 快照和增量应用后都设置lastSeq=depth.Seq
+	DepthAccept DepthFilterAction = iota
+	// DepthSkip 重复或过期消息, 直接丢弃, lastSeq保持不变
+	DepthSkip
+	// DepthResync 序号断档或无法校验, 停止应用增量并重新获取快照
+	DepthResync
+)
+
+type Depth struct {
+	Snap     bool // true: snap, false: update
+	Symbol   string
+	Time     int64 // msec, 0 unknown
+	FirstSeq int64 // update first sequence; only used by range-sequence mode, 0 unknown
+	Seq      int64 // snapshot last or update last sequence, 0 unknown
+	PrevSeq  int64 // previous sequence; only used by prev-sequence mode, 0 unknown
+	Bids     []DepthLevel
+	Asks     []DepthLevel
 }
 type BestBidAsk struct {
 	Symbol   string // BTCUSDT

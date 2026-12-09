@@ -12,6 +12,12 @@ type SafetradeDepth struct {
 	Sequence int64                `json:"sequence"`
 }
 
+type SafetradeWsDepth struct {
+	Asks     [][2]string `json:"asks"`
+	Bids     [][2]string `json:"bids"`
+	Sequence int64       `json:"sequence"`
+}
+
 // SafetradeWsOrder 私有order推送, 字段和rest订单一致
 type SafetradeWsOrder struct {
 	Id           int64           `json:"id,omitempty"`

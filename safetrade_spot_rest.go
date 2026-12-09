@@ -13,6 +13,27 @@ import (
 func (sa *Safetrade) SpotSupported() bool {
 	return true
 }
+func (sa *Safetrade) SpotWsPublicDepthMode() SpotDepthMode {
+	return SpotDepthRestSnapshot
+}
+func (sa *Safetrade) SpotWsPublicDepthFilter(lastSeq int64, depth *Depth) DepthFilterAction {
+	if depth == nil || depth.Seq == 0 {
+		return DepthSkip
+	}
+	if depth.Snap {
+		return DepthAccept
+	}
+	if lastSeq == 0 {
+		return DepthResync
+	}
+	if depth.Seq <= lastSeq {
+		return DepthSkip
+	}
+	if depth.Seq == lastSeq+1 {
+		return DepthAccept
+	}
+	return DepthResync
+}
 func (sa *Safetrade) SpotLoadAllPairRule() (map[string]*SpotExchangePairRule, error) {
 	link := stEndpoint + "/trade/public/markets"
 	_, resp, err := sa.GetWithCache(link, stApiDeadline, stHttpHeaders,
@@ -93,6 +114,46 @@ func (sa *Safetrade) SpotGetBBO(symbol string) (BestBidAsk, error) {
 		}, nil
 	}
 	return BestBidAsk{}, errors.New(sa.Name() + " resp empty!")
+}
+func (sa *Safetrade) SpotGetDepth(symbol string, depth int64) (*Depth, error) {
+	id := sa.getSpotSymbol(symbol)
+	if id == "" {
+		return nil, errors.New(sa.Name() + " unknown symbol! " + symbol)
+	}
+	if depth <= 0 {
+		depth = 1000
+	}
+	link := stEndpoint + "/trade/public/markets/" + id + "/depth?limit=" +
+		strconv.FormatInt(depth, 10)
+	_, resp, err := sa.Get(link, stApiDeadline, stHttpHeaders)
+	if err != nil {
+		return nil, errors.New(sa.Name() + " net error! " + err.Error())
+	}
+	recv := struct {
+		Asks     [][2]string `json:"asks"`
+		Bids     [][2]string `json:"bids"`
+		Sequence int64       `json:"sequence"`
+	}{}
+	if err = json.Unmarshal(resp, &recv); err != nil {
+		return nil, errors.New(sa.Name() + " unmarshal error! " + err.Error())
+	}
+	if recv.Sequence == 0 {
+		return nil, errors.New(sa.Name() + " resp empty!")
+	}
+	ret := &Depth{
+		Snap:   true,
+		Symbol: symbol,
+		Seq:    recv.Sequence,
+		Bids:   make([]DepthLevel, 0, len(recv.Bids)),
+		Asks:   make([]DepthLevel, 0, len(recv.Asks)),
+	}
+	for _, v := range recv.Bids {
+		ret.Bids = append(ret.Bids, DepthLevel{Price: v[0], Qty: v[1]})
+	}
+	for _, v := range recv.Asks {
+		ret.Asks = append(ret.Asks, DepthLevel{Price: v[0], Qty: v[1]})
+	}
+	return ret, nil
 }
 func (sa *Safetrade) SpotGetAllAssets() (map[string]*SpotAsset, error) {
 	link := stEndpoint + "/trade/account/balances/spot"
