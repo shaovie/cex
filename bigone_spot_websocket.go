@@ -82,6 +82,12 @@ func (bo *Bigone) SpotWsPublicOpen() error {
 	return nil
 }
 func (bo *Bigone) SpotWsPublicSubscribe(channels []string) {
+	bo.spotWsPublicStream("subscribe", channels)
+}
+func (bo *Bigone) SpotWsPublicUnsubscribe(channels []string) {
+	bo.spotWsPublicStream("unsubscribe", channels)
+}
+func (bo *Bigone) spotWsPublicStream(event string, channels []string) {
 	if len(channels) == 0 {
 		return
 	}
@@ -95,11 +101,9 @@ func (bo *Bigone) SpotWsPublicSubscribe(channels []string) {
 			symbolArr := strings.SplitSeq(arr[1], ",")
 			for sym := range symbolArr {
 				if symbol := bo.getSpotSymbol(sym); symbol != "" {
-					req := fmt.Sprintf(`{"requestId": "%s","subscribeMarketDepthRequest":{"market":"%s"}}`,
+					req := fmt.Sprintf(`{"requestId":"%s","`+event+`MarketDepthRequest":{"market":"%s"}}`,
 						gutils.RandomStr(8), symbol)
-					bo.spotWsPublicConnMtx.Lock()
-					bo.spotWsPublicConn.WriteMessage(websocket.TextMessage, []byte(req))
-					bo.spotWsPublicConnMtx.Unlock()
+					bo.spotWsPublicWrite(req)
 				}
 			}
 		} else if arr[0] == "bbo" { // 用ticker实现
@@ -121,81 +125,24 @@ func (bo *Bigone) SpotWsPublicSubscribe(channels []string) {
 			symbolArr := strings.SplitSeq(arr[1], ",")
 			for sym := range symbolArr {
 				if symbol := bo.getSpotSymbol(sym); symbol != "" {
-					req := fmt.Sprintf(`{"requestId": "%s","subscribeMarketTradesRequest":{"market":"%s","limit": "20"}}`,
+					req := fmt.Sprintf(`{"requestId":"%s","`+event+`MarketTradesRequest":{"market":"%s","limit":"20"}}`,
 						gutils.RandomStr(8), symbol)
-					bo.spotWsPublicConnMtx.Lock()
-					bo.spotWsPublicConn.WriteMessage(websocket.TextMessage, []byte(req))
-					bo.spotWsPublicConnMtx.Unlock()
+					bo.spotWsPublicWrite(req)
 				}
 			}
 		}
 	}
 	if len(bboSymbols) > 0 {
 		jv, _ := json.Marshal(bboSymbols)
-		req := fmt.Sprintf(`{"requestId":"%s","subscribeMarketsTickerRequest":{"markets":%s}}`,
+		req := fmt.Sprintf(`{"requestId":"%s","`+event+`MarketsTickerRequest":{"markets":%s}}`,
 			gutils.RandomStr(8), string(jv))
-		bo.spotWsPublicConnMtx.Lock()
-		bo.spotWsPublicConn.WriteMessage(websocket.TextMessage, []byte(req))
-		bo.spotWsPublicConnMtx.Unlock()
+		bo.spotWsPublicWrite(req)
 	}
 }
-func (bo *Bigone) SpotWsPublicUnsubscribe(channels []string) {
-	if len(channels) == 0 {
-		return
-	}
-	bboSymbols := make([]string, 0, 4)
-	for _, c := range channels {
-		arr := strings.Split(c, "@")
-		if arr[0] == "orderbook5" {
-			if len(arr) < 2 || len(arr[1]) == 0 {
-				continue
-			}
-			symbolArr := strings.SplitSeq(arr[1], ",")
-			for sym := range symbolArr {
-				if symbol := bo.getSpotSymbol(sym); symbol != "" {
-					req := fmt.Sprintf(`{"requestId": "%s", "unsubscribeMarketDepthRequest":{"market":"%s"}}`,
-						gutils.RandomStr(8), symbol)
-					bo.spotWsPublicConnMtx.Lock()
-					bo.spotWsPublicConn.WriteMessage(websocket.TextMessage, []byte(req))
-					bo.spotWsPublicConnMtx.Unlock()
-				}
-			}
-		} else if arr[0] == "bbo" {
-			var symbolArr []string
-			if len(arr) > 1 && len(arr[1]) > 0 {
-				symbolArr = strings.Split(arr[1], ",")
-			} else {
-				continue
-			}
-			for _, v := range symbolArr {
-				if sym := bo.getSpotSymbol(v); sym != "" {
-					bboSymbols = append(bboSymbols, sym)
-				}
-			}
-		} else if arr[0] == "trades" {
-			if len(arr) < 2 || len(arr[1]) == 0 {
-				continue
-			}
-			symbolArr := strings.SplitSeq(arr[1], ",")
-			for sym := range symbolArr {
-				if symbol := bo.getSpotSymbol(sym); symbol != "" {
-					req := fmt.Sprintf(`{"requestId": "%s", "unsubscribeMarketTradesRequest":{"market":"%s"}}`,
-						gutils.RandomStr(8), symbol)
-					bo.spotWsPublicConnMtx.Lock()
-					bo.spotWsPublicConn.WriteMessage(websocket.TextMessage, []byte(req))
-					bo.spotWsPublicConnMtx.Unlock()
-				}
-			}
-		}
-	}
-	if len(bboSymbols) > 0 {
-		jv, _ := json.Marshal(bboSymbols)
-		req := fmt.Sprintf(`{"requestId": "%s", "unsubscribeMarketsTickerRequest":{"markets":%s}}`,
-			gutils.RandomStr(8), string(jv))
-		bo.spotWsPublicConnMtx.Lock()
-		bo.spotWsPublicConn.WriteMessage(websocket.TextMessage, []byte(req))
-		bo.spotWsPublicConnMtx.Unlock()
-	}
+func (bo *Bigone) spotWsPublicWrite(req string) {
+	bo.spotWsPublicConnMtx.Lock()
+	bo.spotWsPublicConn.WriteMessage(websocket.TextMessage, []byte(req))
+	bo.spotWsPublicConnMtx.Unlock()
 }
 func (bo *Bigone) SpotWsPublicTickerPoolPut(v any) {
 	wsPublicTickerPool.Put(v)
