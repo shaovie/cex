@@ -11,6 +11,16 @@ type GateSpotOrderBook struct {
 	Asks   [][2]decimal.Decimal `json:"asks,omitempty"`
 }
 
+type GateSpotDepth struct {
+	Symbol   string      `json:"s"`
+	Time     int64       `json:"t"`
+	Full     bool        `json:"full"`
+	FirstSeq int64       `json:"U"`
+	Seq      int64       `json:"u"`
+	Bids     [][2]string `json:"b"`
+	Asks     [][2]string `json:"a"`
+}
+
 type GateContractOrderBookTick struct {
 	Price decimal.Decimal `json:"p"`
 	Size  decimal.Decimal `json:"s"`

@@ -84,6 +84,7 @@ var (
 
 const gtUniEndpoint = "https://api.gateio.ws"
 const gtApiDeadline = 1500 * time.Millisecond
+const gtSpotDepthLevel = 50
 
 func init() {
 	gtSpotSymbolMap = make(map[string]string)
@@ -181,6 +182,21 @@ func (gt *Gate) convSymbol(m map[string]string, symbol string) string {
 	}
 	std := strings.ReplaceAll(symbol, "_", "")
 	m[symbol] = std
+	return std
+}
+func (gt *Gate) convSpotObuSymbol(stream string) string {
+	if std, ok := gt.spotWsPublicSymbolMap[stream]; ok {
+		return std
+	}
+	symbol := stream
+	if len(symbol) > 3 && symbol[:3] == "ob." {
+		symbol = symbol[3:]
+	}
+	if idx := strings.LastIndexByte(symbol, '.'); idx >= 0 {
+		symbol = symbol[:idx]
+	}
+	std := gt.convSymbol(gt.spotWsPublicSymbolMap, symbol)
+	gt.spotWsPublicSymbolMap[stream] = std
 	return std
 }
 func (gt *Gate) handleExceptionResp(api string, resp []byte) error {

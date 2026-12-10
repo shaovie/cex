@@ -67,110 +67,70 @@ func (gt *Gate) parseSymbols(str string) []string {
 	return symbolList
 }
 func (gt *Gate) SpotWsPublicSubscribe(channels []string) {
-	if len(channels) == 0 {
-		return
-	}
-	now := time.Now().Unix()
-	arg := GateSubscribeArg{Time: now, Event: "subscribe"}
-	for _, c := range channels {
-		arr := strings.Split(c, "@")
-		if arr[0] == "orderbook5" {
-			if len(arr) < 2 || len(arr[1]) == 0 {
-				continue
-			}
-			arg.Channel = "spot.order_book"
-			symbolArr := strings.SplitSeq(arr[1], ",")
-			for sym := range symbolArr {
-				if symbol := gt.getSpotSymbol(sym); symbol != "" {
-					arg.Payload = []string{symbol, "5", "100ms"}
-					req, _ := json.Marshal(&arg)
-					gt.spotWsPublicConnMtx.Lock()
-					gt.spotWsPublicConn.WriteMessage(websocket.TextMessage, req)
-					gt.spotWsPublicConnMtx.Unlock()
-				}
-			}
-		} else if arr[0] == "bbo" {
-			if len(arr) > 1 && len(arr[1]) > 0 {
-				symbolList := gt.parseSymbols(arr[1])
-				arg.Channel = "spot.book_ticker"
-				arg.Payload = symbolList
-				if len(arg.Payload) > 0 {
-					req, _ := json.Marshal(&arg)
-					gt.spotWsPublicConnMtx.Lock()
-					gt.spotWsPublicConn.WriteMessage(websocket.TextMessage, req)
-					gt.spotWsPublicConnMtx.Unlock()
-				}
-			}
-		} else if arr[0] == "ticker" {
-			if len(arr) > 1 && len(arr[1]) > 0 {
-				symbolList := gt.parseSymbols(arr[1])
-				arg.Channel = "spot.tickers"
-				arg.Payload = symbolList
-				if len(arg.Payload) > 0 {
-					req, _ := json.Marshal(&arg)
-					gt.spotWsPublicConnMtx.Lock()
-					gt.spotWsPublicConn.WriteMessage(websocket.TextMessage, req)
-					gt.spotWsPublicConnMtx.Unlock()
-				}
-			}
-		}
-	}
+	gt.spotWsPublicEvent("subscribe", channels)
 }
 func (gt *Gate) SpotWsPublicUnsubscribe(channels []string) {
+	gt.spotWsPublicEvent("unsubscribe", channels)
+}
+func (gt *Gate) spotWsPublicEvent(event string, channels []string) {
 	if len(channels) == 0 {
 		return
 	}
 	now := time.Now().Unix()
-	arg := GateSubscribeArg{Time: now, Event: "unsubscribe"}
+	var orderBookPayloads [][]string
+	var bboSymbols, depthStreams, tickerSymbols []string
 	for _, c := range channels {
 		arr := strings.Split(c, "@")
+		if len(arr) < 2 || arr[1] == "" {
+			continue
+		}
 		if arr[0] == "orderbook5" {
-			if len(arr) < 2 || len(arr[1]) == 0 {
-				continue
-			}
-			arg.Channel = "spot.order_book"
-			symbolArr := strings.SplitSeq(arr[1], ",")
-			for sym := range symbolArr {
+			for _, sym := range strings.Split(arr[1], ",") {
 				if symbol := gt.getSpotSymbol(sym); symbol != "" {
-					arg.Payload = []string{symbol, "5", "100ms"}
-					req, _ := json.Marshal(&arg)
-					gt.spotWsPublicConnMtx.Lock()
-					gt.spotWsPublicConn.WriteMessage(websocket.TextMessage, req)
-					gt.spotWsPublicConnMtx.Unlock()
+					orderBookPayloads = append(orderBookPayloads, []string{symbol, "5", "100ms"})
 				}
 			}
 		} else if arr[0] == "bbo" {
-			if len(arr) > 1 && len(arr[1]) > 0 {
-				symbolList := gt.parseSymbols(arr[1])
-				arg.Channel = "spot.book_ticker"
-				arg.Payload = symbolList
-				if len(arg.Payload) > 0 {
-					req, _ := json.Marshal(&arg)
-					gt.spotWsPublicConnMtx.Lock()
-					gt.spotWsPublicConn.WriteMessage(websocket.TextMessage, req)
-					gt.spotWsPublicConnMtx.Unlock()
-				}
+			bboSymbols = append(bboSymbols, gt.parseSymbols(arr[1])...)
+		} else if arr[0] == "depth" || strings.HasPrefix(arr[0], "depth.") {
+			for _, symbol := range gt.parseSymbols(arr[1]) {
+				depthStreams = append(depthStreams,
+					"ob."+symbol+"."+strconv.Itoa(gtSpotDepthLevel))
 			}
 		} else if arr[0] == "ticker" {
-			if len(arr) > 1 && len(arr[1]) > 0 {
-				symbolList := gt.parseSymbols(arr[1])
-				arg.Channel = "spot.tickers"
-				arg.Payload = symbolList
-				if len(arg.Payload) > 0 {
-					req, _ := json.Marshal(&arg)
-					gt.spotWsPublicConnMtx.Lock()
-					gt.spotWsPublicConn.WriteMessage(websocket.TextMessage, req)
-					gt.spotWsPublicConnMtx.Unlock()
-				}
-			}
+			tickerSymbols = append(tickerSymbols, gt.parseSymbols(arr[1])...)
 		}
 	}
+	for _, payload := range orderBookPayloads {
+		gt.spotWsPublicWrite(now, event, "spot.order_book", payload)
+	}
+	gt.spotWsPublicWrite(now, event, "spot.book_ticker", bboSymbols)
+	gt.spotWsPublicWrite(now, event, "spot.obu", depthStreams)
+	gt.spotWsPublicWrite(now, event, "spot.tickers", tickerSymbols)
+}
+func (gt *Gate) spotWsPublicWrite(now int64, event, channel string, payload []string) {
+	if len(payload) == 0 {
+		return
+	}
+	arg := GateSubscribeArg{
+		Time:    now,
+		Channel: channel,
+		Event:   event,
+		Payload: payload,
+	}
+	req, _ := json.Marshal(&arg)
+	gt.spotWsPublicConnMtx.Lock()
+	gt.spotWsPublicConn.WriteMessage(websocket.TextMessage, req)
+	gt.spotWsPublicConnMtx.Unlock()
 }
 func (gt *Gate) SpotWsPublicTickerPoolPut(v any) {
 	wsPublicTickerPool.Put(v)
 }
 func (gt *Gate) SpotWsPublicOrderBook5PoolPut(v any) {
 	wsPublicOrderBook5Pool.Put(v)
+}
+func (gt *Gate) SpotWsPublicDepthPoolPut(v any) {
+	wsPublicDepthPool.Put(v)
 }
 func (gt *Gate) SpotWsPublicBBOPoolPut(v any) {
 	wsPublicBBOPool.Put(v)
@@ -226,6 +186,10 @@ func (gt *Gate) SpotWsPublicLoop(ch chan<- any) {
 			if msg.Event == "update" {
 				gt.spotWsHandleOrderBook(msg.Data, ch)
 			}
+		} else if msg.Channel == "spot.obu" {
+			if msg.Event == "update" {
+				gt.spotWsHandleDepth(msg.Data, ch)
+			}
 		} else if msg.Channel == "spot.tickers" {
 			if msg.Event == "update" {
 				gt.spotWsHandle24hTickers(msg.Data, ch)
@@ -280,6 +244,29 @@ func (gt *Gate) spotWsHandleOrderBook(data []byte, ch chan<- any) {
 		}
 		ch <- obd
 	}
+}
+func (gt *Gate) spotWsHandleDepth(data []byte, ch chan<- any) {
+	depth := GateSpotDepth{}
+	if err := easyjson.Unmarshal(data, &depth); err != nil {
+		ilog.Error(gt.Name() + " spot.ws.public invalid depth msg:" + string(data))
+		return
+	}
+	ret := wsPublicDepthPool.Get().(*Depth)
+	ret.Snap = depth.Full
+	ret.Symbol = gt.convSpotObuSymbol(depth.Symbol)
+	ret.Time = depth.Time
+	ret.FirstSeq = depth.FirstSeq
+	ret.Seq = depth.Seq
+	ret.PrevSeq = 0
+	ret.Bids = ret.Bids[:0]
+	ret.Asks = ret.Asks[:0]
+	for _, v := range depth.Bids {
+		ret.Bids = append(ret.Bids, DepthLevel{Price: v[0], Qty: v[1]})
+	}
+	for _, v := range depth.Asks {
+		ret.Asks = append(ret.Asks, DepthLevel{Price: v[0], Qty: v[1]})
+	}
+	ch <- ret
 }
 func (gt *Gate) spotWsHandleBBO(data []byte, ch chan<- any) {
 	bbo := gtSpotWsPublicBBOInnerPool.Get().(*GateSpotBBO)

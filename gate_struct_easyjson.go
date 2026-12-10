@@ -436,7 +436,246 @@ func (v *GateSpotOrderBook) UnmarshalJSON(data []byte) error {
 func (v *GateSpotOrderBook) UnmarshalEasyJSON(l *jlexer.Lexer) {
 	easyjsonC89930e1DecodeGithubComShaovieCex2(l, v)
 }
-func easyjsonC89930e1DecodeGithubComShaovieCex3(in *jlexer.Lexer, out *GateSpotBBO) {
+func easyjsonC89930e1DecodeGithubComShaovieCex3(in *jlexer.Lexer, out *GateSpotDepth) {
+	isTopLevel := in.IsStart()
+	if in.IsNull() {
+		if isTopLevel {
+			in.Consumed()
+		}
+		in.Skip()
+		return
+	}
+	in.Delim('{')
+	for !in.IsDelim('}') {
+		key := in.UnsafeFieldName(false)
+		in.WantColon()
+		switch key {
+		case "s":
+			if in.IsNull() {
+				in.Skip()
+			} else {
+				out.Symbol = string(in.String())
+			}
+		case "t":
+			if in.IsNull() {
+				in.Skip()
+			} else {
+				out.Time = int64(in.Int64())
+			}
+		case "full":
+			if in.IsNull() {
+				in.Skip()
+			} else {
+				out.Full = bool(in.Bool())
+			}
+		case "U":
+			if in.IsNull() {
+				in.Skip()
+			} else {
+				out.FirstSeq = int64(in.Int64())
+			}
+		case "u":
+			if in.IsNull() {
+				in.Skip()
+			} else {
+				out.Seq = int64(in.Int64())
+			}
+		case "b":
+			if in.IsNull() {
+				in.Skip()
+				out.Bids = nil
+			} else {
+				in.Delim('[')
+				if out.Bids == nil {
+					if !in.IsDelim(']') {
+						out.Bids = make([][2]string, 0, 2)
+					} else {
+						out.Bids = [][2]string{}
+					}
+				} else {
+					out.Bids = (out.Bids)[:0]
+				}
+				for !in.IsDelim(']') {
+					var v11 [2]string
+					if in.IsNull() {
+						in.Skip()
+					} else {
+						in.Delim('[')
+						v12 := 0
+						for !in.IsDelim(']') {
+							if v12 < 2 {
+								if in.IsNull() {
+									in.Skip()
+								} else {
+									(v11)[v12] = string(in.String())
+								}
+								v12++
+							} else {
+								in.SkipRecursive()
+							}
+							in.WantComma()
+						}
+						in.Delim(']')
+					}
+					out.Bids = append(out.Bids, v11)
+					in.WantComma()
+				}
+				in.Delim(']')
+			}
+		case "a":
+			if in.IsNull() {
+				in.Skip()
+				out.Asks = nil
+			} else {
+				in.Delim('[')
+				if out.Asks == nil {
+					if !in.IsDelim(']') {
+						out.Asks = make([][2]string, 0, 2)
+					} else {
+						out.Asks = [][2]string{}
+					}
+				} else {
+					out.Asks = (out.Asks)[:0]
+				}
+				for !in.IsDelim(']') {
+					var v13 [2]string
+					if in.IsNull() {
+						in.Skip()
+					} else {
+						in.Delim('[')
+						v14 := 0
+						for !in.IsDelim(']') {
+							if v14 < 2 {
+								if in.IsNull() {
+									in.Skip()
+								} else {
+									(v13)[v14] = string(in.String())
+								}
+								v14++
+							} else {
+								in.SkipRecursive()
+							}
+							in.WantComma()
+						}
+						in.Delim(']')
+					}
+					out.Asks = append(out.Asks, v13)
+					in.WantComma()
+				}
+				in.Delim(']')
+			}
+		default:
+			in.SkipRecursive()
+		}
+		in.WantComma()
+	}
+	in.Delim('}')
+	if isTopLevel {
+		in.Consumed()
+	}
+}
+func easyjsonC89930e1EncodeGithubComShaovieCex3(out *jwriter.Writer, in GateSpotDepth) {
+	out.RawByte('{')
+	first := true
+	_ = first
+	{
+		const prefix string = ",\"s\":"
+		out.RawString(prefix[1:])
+		out.String(string(in.Symbol))
+	}
+	{
+		const prefix string = ",\"t\":"
+		out.RawString(prefix)
+		out.Int64(int64(in.Time))
+	}
+	{
+		const prefix string = ",\"full\":"
+		out.RawString(prefix)
+		out.Bool(bool(in.Full))
+	}
+	{
+		const prefix string = ",\"U\":"
+		out.RawString(prefix)
+		out.Int64(int64(in.FirstSeq))
+	}
+	{
+		const prefix string = ",\"u\":"
+		out.RawString(prefix)
+		out.Int64(int64(in.Seq))
+	}
+	{
+		const prefix string = ",\"b\":"
+		out.RawString(prefix)
+		if in.Bids == nil && (out.Flags&jwriter.NilSliceAsEmpty) == 0 {
+			out.RawString("null")
+		} else {
+			out.RawByte('[')
+			for v15, v16 := range in.Bids {
+				if v15 > 0 {
+					out.RawByte(',')
+				}
+				out.RawByte('[')
+				for v17 := range v16 {
+					if v17 > 0 {
+						out.RawByte(',')
+					}
+					out.String(string((v16)[v17]))
+				}
+				out.RawByte(']')
+			}
+			out.RawByte(']')
+		}
+	}
+	{
+		const prefix string = ",\"a\":"
+		out.RawString(prefix)
+		if in.Asks == nil && (out.Flags&jwriter.NilSliceAsEmpty) == 0 {
+			out.RawString("null")
+		} else {
+			out.RawByte('[')
+			for v18, v19 := range in.Asks {
+				if v18 > 0 {
+					out.RawByte(',')
+				}
+				out.RawByte('[')
+				for v20 := range v19 {
+					if v20 > 0 {
+						out.RawByte(',')
+					}
+					out.String(string((v19)[v20]))
+				}
+				out.RawByte(']')
+			}
+			out.RawByte(']')
+		}
+	}
+	out.RawByte('}')
+}
+
+// MarshalJSON supports json.Marshaler interface
+func (v GateSpotDepth) MarshalJSON() ([]byte, error) {
+	w := jwriter.Writer{}
+	easyjsonC89930e1EncodeGithubComShaovieCex3(&w, v)
+	return w.Buffer.BuildBytes(), w.Error
+}
+
+// MarshalEasyJSON supports easyjson.Marshaler interface
+func (v GateSpotDepth) MarshalEasyJSON(w *jwriter.Writer) {
+	easyjsonC89930e1EncodeGithubComShaovieCex3(w, v)
+}
+
+// UnmarshalJSON supports json.Unmarshaler interface
+func (v *GateSpotDepth) UnmarshalJSON(data []byte) error {
+	r := jlexer.Lexer{Data: data}
+	easyjsonC89930e1DecodeGithubComShaovieCex3(&r, v)
+	return r.Error()
+}
+
+// UnmarshalEasyJSON supports easyjson.Unmarshaler interface
+func (v *GateSpotDepth) UnmarshalEasyJSON(l *jlexer.Lexer) {
+	easyjsonC89930e1DecodeGithubComShaovieCex3(l, v)
+}
+func easyjsonC89930e1DecodeGithubComShaovieCex4(in *jlexer.Lexer, out *GateSpotBBO) {
 	isTopLevel := in.IsStart()
 	if in.IsNull() {
 		if isTopLevel {
@@ -496,7 +735,7 @@ func easyjsonC89930e1DecodeGithubComShaovieCex3(in *jlexer.Lexer, out *GateSpotB
 		in.Consumed()
 	}
 }
-func easyjsonC89930e1EncodeGithubComShaovieCex3(out *jwriter.Writer, in GateSpotBBO) {
+func easyjsonC89930e1EncodeGithubComShaovieCex4(out *jwriter.Writer, in GateSpotBBO) {
 	out.RawByte('{')
 	first := true
 	_ = first
@@ -536,27 +775,27 @@ func easyjsonC89930e1EncodeGithubComShaovieCex3(out *jwriter.Writer, in GateSpot
 // MarshalJSON supports json.Marshaler interface
 func (v GateSpotBBO) MarshalJSON() ([]byte, error) {
 	w := jwriter.Writer{}
-	easyjsonC89930e1EncodeGithubComShaovieCex3(&w, v)
+	easyjsonC89930e1EncodeGithubComShaovieCex4(&w, v)
 	return w.Buffer.BuildBytes(), w.Error
 }
 
 // MarshalEasyJSON supports easyjson.Marshaler interface
 func (v GateSpotBBO) MarshalEasyJSON(w *jwriter.Writer) {
-	easyjsonC89930e1EncodeGithubComShaovieCex3(w, v)
+	easyjsonC89930e1EncodeGithubComShaovieCex4(w, v)
 }
 
 // UnmarshalJSON supports json.Unmarshaler interface
 func (v *GateSpotBBO) UnmarshalJSON(data []byte) error {
 	r := jlexer.Lexer{Data: data}
-	easyjsonC89930e1DecodeGithubComShaovieCex3(&r, v)
+	easyjsonC89930e1DecodeGithubComShaovieCex4(&r, v)
 	return r.Error()
 }
 
 // UnmarshalEasyJSON supports easyjson.Unmarshaler interface
 func (v *GateSpotBBO) UnmarshalEasyJSON(l *jlexer.Lexer) {
-	easyjsonC89930e1DecodeGithubComShaovieCex3(l, v)
+	easyjsonC89930e1DecodeGithubComShaovieCex4(l, v)
 }
-func easyjsonC89930e1DecodeGithubComShaovieCex4(in *jlexer.Lexer, out *GateSpot24hTicker) {
+func easyjsonC89930e1DecodeGithubComShaovieCex5(in *jlexer.Lexer, out *GateSpot24hTicker) {
 	isTopLevel := in.IsStart()
 	if in.IsNull() {
 		if isTopLevel {
@@ -610,7 +849,7 @@ func easyjsonC89930e1DecodeGithubComShaovieCex4(in *jlexer.Lexer, out *GateSpot2
 		in.Consumed()
 	}
 }
-func easyjsonC89930e1EncodeGithubComShaovieCex4(out *jwriter.Writer, in GateSpot24hTicker) {
+func easyjsonC89930e1EncodeGithubComShaovieCex5(out *jwriter.Writer, in GateSpot24hTicker) {
 	out.RawByte('{')
 	first := true
 	_ = first
@@ -640,27 +879,27 @@ func easyjsonC89930e1EncodeGithubComShaovieCex4(out *jwriter.Writer, in GateSpot
 // MarshalJSON supports json.Marshaler interface
 func (v GateSpot24hTicker) MarshalJSON() ([]byte, error) {
 	w := jwriter.Writer{}
-	easyjsonC89930e1EncodeGithubComShaovieCex4(&w, v)
+	easyjsonC89930e1EncodeGithubComShaovieCex5(&w, v)
 	return w.Buffer.BuildBytes(), w.Error
 }
 
 // MarshalEasyJSON supports easyjson.Marshaler interface
 func (v GateSpot24hTicker) MarshalEasyJSON(w *jwriter.Writer) {
-	easyjsonC89930e1EncodeGithubComShaovieCex4(w, v)
+	easyjsonC89930e1EncodeGithubComShaovieCex5(w, v)
 }
 
 // UnmarshalJSON supports json.Unmarshaler interface
 func (v *GateSpot24hTicker) UnmarshalJSON(data []byte) error {
 	r := jlexer.Lexer{Data: data}
-	easyjsonC89930e1DecodeGithubComShaovieCex4(&r, v)
+	easyjsonC89930e1DecodeGithubComShaovieCex5(&r, v)
 	return r.Error()
 }
 
 // UnmarshalEasyJSON supports easyjson.Unmarshaler interface
 func (v *GateSpot24hTicker) UnmarshalEasyJSON(l *jlexer.Lexer) {
-	easyjsonC89930e1DecodeGithubComShaovieCex4(l, v)
+	easyjsonC89930e1DecodeGithubComShaovieCex5(l, v)
 }
-func easyjsonC89930e1DecodeGithubComShaovieCex5(in *jlexer.Lexer, out *GateFundingRate) {
+func easyjsonC89930e1DecodeGithubComShaovieCex6(in *jlexer.Lexer, out *GateFundingRate) {
 	isTopLevel := in.IsStart()
 	if in.IsNull() {
 		if isTopLevel {
@@ -710,7 +949,7 @@ func easyjsonC89930e1DecodeGithubComShaovieCex5(in *jlexer.Lexer, out *GateFundi
 		in.Consumed()
 	}
 }
-func easyjsonC89930e1EncodeGithubComShaovieCex5(out *jwriter.Writer, in GateFundingRate) {
+func easyjsonC89930e1EncodeGithubComShaovieCex6(out *jwriter.Writer, in GateFundingRate) {
 	out.RawByte('{')
 	first := true
 	_ = first
@@ -740,27 +979,27 @@ func easyjsonC89930e1EncodeGithubComShaovieCex5(out *jwriter.Writer, in GateFund
 // MarshalJSON supports json.Marshaler interface
 func (v GateFundingRate) MarshalJSON() ([]byte, error) {
 	w := jwriter.Writer{}
-	easyjsonC89930e1EncodeGithubComShaovieCex5(&w, v)
+	easyjsonC89930e1EncodeGithubComShaovieCex6(&w, v)
 	return w.Buffer.BuildBytes(), w.Error
 }
 
 // MarshalEasyJSON supports easyjson.Marshaler interface
 func (v GateFundingRate) MarshalEasyJSON(w *jwriter.Writer) {
-	easyjsonC89930e1EncodeGithubComShaovieCex5(w, v)
+	easyjsonC89930e1EncodeGithubComShaovieCex6(w, v)
 }
 
 // UnmarshalJSON supports json.Unmarshaler interface
 func (v *GateFundingRate) UnmarshalJSON(data []byte) error {
 	r := jlexer.Lexer{Data: data}
-	easyjsonC89930e1DecodeGithubComShaovieCex5(&r, v)
+	easyjsonC89930e1DecodeGithubComShaovieCex6(&r, v)
 	return r.Error()
 }
 
 // UnmarshalEasyJSON supports easyjson.Unmarshaler interface
 func (v *GateFundingRate) UnmarshalEasyJSON(l *jlexer.Lexer) {
-	easyjsonC89930e1DecodeGithubComShaovieCex5(l, v)
+	easyjsonC89930e1DecodeGithubComShaovieCex6(l, v)
 }
-func easyjsonC89930e1DecodeGithubComShaovieCex6(in *jlexer.Lexer, out *GateContractOrderBookTick) {
+func easyjsonC89930e1DecodeGithubComShaovieCex7(in *jlexer.Lexer, out *GateContractOrderBookTick) {
 	isTopLevel := in.IsStart()
 	if in.IsNull() {
 		if isTopLevel {
@@ -800,7 +1039,7 @@ func easyjsonC89930e1DecodeGithubComShaovieCex6(in *jlexer.Lexer, out *GateContr
 		in.Consumed()
 	}
 }
-func easyjsonC89930e1EncodeGithubComShaovieCex6(out *jwriter.Writer, in GateContractOrderBookTick) {
+func easyjsonC89930e1EncodeGithubComShaovieCex7(out *jwriter.Writer, in GateContractOrderBookTick) {
 	out.RawByte('{')
 	first := true
 	_ = first
@@ -820,27 +1059,27 @@ func easyjsonC89930e1EncodeGithubComShaovieCex6(out *jwriter.Writer, in GateCont
 // MarshalJSON supports json.Marshaler interface
 func (v GateContractOrderBookTick) MarshalJSON() ([]byte, error) {
 	w := jwriter.Writer{}
-	easyjsonC89930e1EncodeGithubComShaovieCex6(&w, v)
+	easyjsonC89930e1EncodeGithubComShaovieCex7(&w, v)
 	return w.Buffer.BuildBytes(), w.Error
 }
 
 // MarshalEasyJSON supports easyjson.Marshaler interface
 func (v GateContractOrderBookTick) MarshalEasyJSON(w *jwriter.Writer) {
-	easyjsonC89930e1EncodeGithubComShaovieCex6(w, v)
+	easyjsonC89930e1EncodeGithubComShaovieCex7(w, v)
 }
 
 // UnmarshalJSON supports json.Unmarshaler interface
 func (v *GateContractOrderBookTick) UnmarshalJSON(data []byte) error {
 	r := jlexer.Lexer{Data: data}
-	easyjsonC89930e1DecodeGithubComShaovieCex6(&r, v)
+	easyjsonC89930e1DecodeGithubComShaovieCex7(&r, v)
 	return r.Error()
 }
 
 // UnmarshalEasyJSON supports easyjson.Unmarshaler interface
 func (v *GateContractOrderBookTick) UnmarshalEasyJSON(l *jlexer.Lexer) {
-	easyjsonC89930e1DecodeGithubComShaovieCex6(l, v)
+	easyjsonC89930e1DecodeGithubComShaovieCex7(l, v)
 }
-func easyjsonC89930e1DecodeGithubComShaovieCex7(in *jlexer.Lexer, out *GateContractOrderBook) {
+func easyjsonC89930e1DecodeGithubComShaovieCex8(in *jlexer.Lexer, out *GateContractOrderBook) {
 	isTopLevel := in.IsStart()
 	if in.IsNull() {
 		if isTopLevel {
@@ -882,13 +1121,13 @@ func easyjsonC89930e1DecodeGithubComShaovieCex7(in *jlexer.Lexer, out *GateContr
 					out.Bids = (out.Bids)[:0]
 				}
 				for !in.IsDelim(']') {
-					var v11 GateContractOrderBookTick
+					var v21 GateContractOrderBookTick
 					if in.IsNull() {
 						in.Skip()
 					} else {
-						(v11).UnmarshalEasyJSON(in)
+						(v21).UnmarshalEasyJSON(in)
 					}
-					out.Bids = append(out.Bids, v11)
+					out.Bids = append(out.Bids, v21)
 					in.WantComma()
 				}
 				in.Delim(']')
@@ -909,13 +1148,13 @@ func easyjsonC89930e1DecodeGithubComShaovieCex7(in *jlexer.Lexer, out *GateContr
 					out.Asks = (out.Asks)[:0]
 				}
 				for !in.IsDelim(']') {
-					var v12 GateContractOrderBookTick
+					var v22 GateContractOrderBookTick
 					if in.IsNull() {
 						in.Skip()
 					} else {
-						(v12).UnmarshalEasyJSON(in)
+						(v22).UnmarshalEasyJSON(in)
 					}
-					out.Asks = append(out.Asks, v12)
+					out.Asks = append(out.Asks, v22)
 					in.WantComma()
 				}
 				in.Delim(']')
@@ -930,7 +1169,7 @@ func easyjsonC89930e1DecodeGithubComShaovieCex7(in *jlexer.Lexer, out *GateContr
 		in.Consumed()
 	}
 }
-func easyjsonC89930e1EncodeGithubComShaovieCex7(out *jwriter.Writer, in GateContractOrderBook) {
+func easyjsonC89930e1EncodeGithubComShaovieCex8(out *jwriter.Writer, in GateContractOrderBook) {
 	out.RawByte('{')
 	first := true
 	_ = first
@@ -960,11 +1199,11 @@ func easyjsonC89930e1EncodeGithubComShaovieCex7(out *jwriter.Writer, in GateCont
 		}
 		{
 			out.RawByte('[')
-			for v13, v14 := range in.Bids {
-				if v13 > 0 {
+			for v23, v24 := range in.Bids {
+				if v23 > 0 {
 					out.RawByte(',')
 				}
-				(v14).MarshalEasyJSON(out)
+				(v24).MarshalEasyJSON(out)
 			}
 			out.RawByte(']')
 		}
@@ -979,11 +1218,11 @@ func easyjsonC89930e1EncodeGithubComShaovieCex7(out *jwriter.Writer, in GateCont
 		}
 		{
 			out.RawByte('[')
-			for v15, v16 := range in.Asks {
-				if v15 > 0 {
+			for v25, v26 := range in.Asks {
+				if v25 > 0 {
 					out.RawByte(',')
 				}
-				(v16).MarshalEasyJSON(out)
+				(v26).MarshalEasyJSON(out)
 			}
 			out.RawByte(']')
 		}
@@ -994,27 +1233,27 @@ func easyjsonC89930e1EncodeGithubComShaovieCex7(out *jwriter.Writer, in GateCont
 // MarshalJSON supports json.Marshaler interface
 func (v GateContractOrderBook) MarshalJSON() ([]byte, error) {
 	w := jwriter.Writer{}
-	easyjsonC89930e1EncodeGithubComShaovieCex7(&w, v)
+	easyjsonC89930e1EncodeGithubComShaovieCex8(&w, v)
 	return w.Buffer.BuildBytes(), w.Error
 }
 
 // MarshalEasyJSON supports easyjson.Marshaler interface
 func (v GateContractOrderBook) MarshalEasyJSON(w *jwriter.Writer) {
-	easyjsonC89930e1EncodeGithubComShaovieCex7(w, v)
+	easyjsonC89930e1EncodeGithubComShaovieCex8(w, v)
 }
 
 // UnmarshalJSON supports json.Unmarshaler interface
 func (v *GateContractOrderBook) UnmarshalJSON(data []byte) error {
 	r := jlexer.Lexer{Data: data}
-	easyjsonC89930e1DecodeGithubComShaovieCex7(&r, v)
+	easyjsonC89930e1DecodeGithubComShaovieCex8(&r, v)
 	return r.Error()
 }
 
 // UnmarshalEasyJSON supports easyjson.Unmarshaler interface
 func (v *GateContractOrderBook) UnmarshalEasyJSON(l *jlexer.Lexer) {
-	easyjsonC89930e1DecodeGithubComShaovieCex7(l, v)
+	easyjsonC89930e1DecodeGithubComShaovieCex8(l, v)
 }
-func easyjsonC89930e1DecodeGithubComShaovieCex8(in *jlexer.Lexer, out *GateContract24hTicker) {
+func easyjsonC89930e1DecodeGithubComShaovieCex9(in *jlexer.Lexer, out *GateContract24hTicker) {
 	isTopLevel := in.IsStart()
 	if in.IsNull() {
 		if isTopLevel {
@@ -1068,7 +1307,7 @@ func easyjsonC89930e1DecodeGithubComShaovieCex8(in *jlexer.Lexer, out *GateContr
 		in.Consumed()
 	}
 }
-func easyjsonC89930e1EncodeGithubComShaovieCex8(out *jwriter.Writer, in GateContract24hTicker) {
+func easyjsonC89930e1EncodeGithubComShaovieCex9(out *jwriter.Writer, in GateContract24hTicker) {
 	out.RawByte('{')
 	first := true
 	_ = first
@@ -1098,23 +1337,23 @@ func easyjsonC89930e1EncodeGithubComShaovieCex8(out *jwriter.Writer, in GateCont
 // MarshalJSON supports json.Marshaler interface
 func (v GateContract24hTicker) MarshalJSON() ([]byte, error) {
 	w := jwriter.Writer{}
-	easyjsonC89930e1EncodeGithubComShaovieCex8(&w, v)
+	easyjsonC89930e1EncodeGithubComShaovieCex9(&w, v)
 	return w.Buffer.BuildBytes(), w.Error
 }
 
 // MarshalEasyJSON supports easyjson.Marshaler interface
 func (v GateContract24hTicker) MarshalEasyJSON(w *jwriter.Writer) {
-	easyjsonC89930e1EncodeGithubComShaovieCex8(w, v)
+	easyjsonC89930e1EncodeGithubComShaovieCex9(w, v)
 }
 
 // UnmarshalJSON supports json.Unmarshaler interface
 func (v *GateContract24hTicker) UnmarshalJSON(data []byte) error {
 	r := jlexer.Lexer{Data: data}
-	easyjsonC89930e1DecodeGithubComShaovieCex8(&r, v)
+	easyjsonC89930e1DecodeGithubComShaovieCex9(&r, v)
 	return r.Error()
 }
 
 // UnmarshalEasyJSON supports easyjson.Unmarshaler interface
 func (v *GateContract24hTicker) UnmarshalEasyJSON(l *jlexer.Lexer) {
-	easyjsonC89930e1DecodeGithubComShaovieCex8(l, v)
+	easyjsonC89930e1DecodeGithubComShaovieCex9(l, v)
 }

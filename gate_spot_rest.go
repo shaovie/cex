@@ -15,6 +15,30 @@ import (
 func (gt *Gate) SpotSupported() bool {
 	return true
 }
+func (gt *Gate) SpotWsPublicDepthMode() SpotDepthMode {
+	return SpotDepthWsSnapshot
+}
+func (gt *Gate) SpotWsPublicDepthFilter(lastSeq int64, depth *Depth) DepthFilterAction {
+	if depth == nil || depth.Seq == 0 {
+		return DepthSkip
+	}
+	if depth.Snap {
+		return DepthAccept
+	}
+	if depth.FirstSeq == 0 || depth.FirstSeq > depth.Seq {
+		return DepthResync
+	}
+	if lastSeq == 0 {
+		return DepthResync
+	}
+	if depth.Seq <= lastSeq {
+		return DepthSkip
+	}
+	if depth.FirstSeq > lastSeq+1 {
+		return DepthResync
+	}
+	return DepthAccept
+}
 func (gt *Gate) SpotServerTime() (int64, error) {
 	path := "/api/v4/spot/time"
 	url := gtUniEndpoint + path
@@ -183,6 +207,56 @@ func (gt *Gate) SpotGetBBO(symbol string) (BestBidAsk, error) {
 		AskPrice: ret.Asks[0][0],
 		AskQty:   ret.Asks[0][1],
 	}, nil
+}
+func (gt *Gate) SpotGetDepth(symbol string, depth int64) (*Depth, error) {
+	symbolS := gt.getSpotSymbol(symbol)
+	if symbolS == "" {
+		return nil, errors.New(gt.Name() + " unknown symbol! " + symbol)
+	}
+	path := "/api/v4/spot/order_book?currency_pair=" + symbolS
+	if depth > 0 {
+		path += "&limit=" + strconv.FormatInt(depth, 10)
+	}
+	path += "&with_id=true"
+	_, resp, err := gt.Get(gtUniEndpoint+path, gtApiDeadline, nil)
+	if err != nil {
+		return nil, errors.New(gt.Name() + " net error! " + err.Error())
+	}
+	ret := struct {
+		Id      int64       `json:"id"`
+		Current int64       `json:"current"`
+		Update  int64       `json:"update"`
+		Asks    [][2]string `json:"asks"`
+		Bids    [][2]string `json:"bids"`
+	}{}
+	if err = json.Unmarshal(resp, &ret); err != nil {
+		return nil, errors.New(gt.Name() + " unmarshal error! " + err.Error())
+	}
+	if ret.Id == 0 {
+		return nil, gt.handleExceptionResp("SpotGetDepth", resp)
+	}
+	if len(ret.Bids) == 0 || len(ret.Asks) == 0 {
+		return nil, errors.New(gt.Name() + " resp empty!")
+	}
+	t := ret.Update
+	if t == 0 {
+		t = ret.Current
+	}
+	retDepth := &Depth{
+		Snap:   true,
+		Symbol: symbol,
+		Time:   t,
+		Seq:    ret.Id,
+		Bids:   make([]DepthLevel, 0, len(ret.Bids)),
+		Asks:   make([]DepthLevel, 0, len(ret.Asks)),
+	}
+	for _, v := range ret.Bids {
+		retDepth.Bids = append(retDepth.Bids, DepthLevel{Price: v[0], Qty: v[1]})
+	}
+	for _, v := range ret.Asks {
+		retDepth.Asks = append(retDepth.Asks, DepthLevel{Price: v[0], Qty: v[1]})
+	}
+	return retDepth, nil
 }
 func (gt *Gate) SpotPlaceOrder(symbol, clientId string,
 	price, amt, qty decimal.Decimal,
