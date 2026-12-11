@@ -5,41 +5,23 @@ import (
 )
 
 type BigoneSpotBBO struct {
-	Ticker struct {
-		Symbol string `json:"market"`
-		Bid    struct {
-			Price string `json:"price"`
-			Qty   string `json:"amount"`
-		} `json:"bid"`
-		Ask struct {
-			Price string `json:"price"`
-			Qty   string `json:"amount"`
-		} `json:"ask"`
-	} `json:"ticker"`
+	BookTicker struct {
+		Symbol   string `json:"market"`
+		BidPrice string `json:"bidPrice"`
+		BidQty   string `json:"bidAmount"`
+		AskPrice string `json:"askPrice"`
+		AskQty   string `json:"askAmount"`
+		ChangeId string `json:"changeId"`
+	} `json:"bookTicker"`
 }
 
 func (v *BigoneSpotBBO) reset() {
-	v.Ticker.Symbol = ""
-	v.Ticker.Bid.Price = ""
-	v.Ticker.Ask.Price = ""
-}
-
-type BigoneSpotBBOs struct {
-	Tickers []struct {
-		Symbol string `json:"market"`
-		Bid    struct {
-			Price string `json:"price"`
-			Qty   string `json:"amount"`
-		} `json:"bid"`
-		Ask struct {
-			Price string `json:"price"`
-			Qty   string `json:"amount"`
-		} `json:"ask"`
-	} `json:"tickers"`
-}
-
-func (v *BigoneSpotBBOs) reset() {
-	v.Tickers = v.Tickers[:0]
+	v.BookTicker.Symbol = ""
+	v.BookTicker.BidPrice = ""
+	v.BookTicker.BidQty = ""
+	v.BookTicker.AskPrice = ""
+	v.BookTicker.AskQty = ""
+	v.BookTicker.ChangeId = ""
 }
 
 type BigoneSpotWsPubMsg struct {
@@ -48,12 +30,12 @@ type BigoneSpotWsPubMsg struct {
 		Msg  string `json:"message"`
 	} `json:"error"`
 
-	DepthSnap    WsRawJSON `json:"depthSnapshot"`
-	DepthUpdate  WsRawJSON `json:"depthUpdate"`
-	TickerSnap   WsRawJSON `json:"tickersSnapshot"`
-	TickerUpdate WsRawJSON `json:"tickerUpdate"`
-	TradeSnap    WsRawJSON `json:"tradesSnapshot"`
-	TradeUpdate  WsRawJSON `json:"tradeUpdate"`
+	DepthSnap   WsRawJSON `json:"depthSnapshot"`
+	DepthUpdate WsRawJSON `json:"depthUpdate"`
+	BBOSnap     WsRawJSON `json:"bookTickerSnapshot"`
+	BBOUpdate   WsRawJSON `json:"bookTickerUpdate"`
+	TradeSnap   WsRawJSON `json:"tradesSnapshot"`
+	TradeUpdate WsRawJSON `json:"tradeUpdate"`
 }
 
 type BigoneSpotWsOrder struct {
@@ -89,8 +71,8 @@ func (v *BigoneSpotWsPubMsg) reset() {
 	v.Err.Msg = ""
 	v.DepthSnap = nil
 	v.DepthUpdate = nil
-	v.TickerSnap = nil
-	v.TickerUpdate = nil
+	v.BBOSnap = nil
+	v.BBOUpdate = nil
 	v.TradeSnap = nil
 	v.TradeUpdate = nil
 }

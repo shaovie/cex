@@ -22,10 +22,9 @@ import (
 )
 
 var (
-	boSpotWsPubMsgPool          sync.Pool
-	boSpotWsPrivMsgPool         sync.Pool
-	boSpotWsPublicBBOInnerPool  sync.Pool
-	boSpotWsPublicBBOsInnerPool sync.Pool
+	boSpotWsPubMsgPool         sync.Pool
+	boSpotWsPrivMsgPool        sync.Pool
+	boSpotWsPublicBBOInnerPool sync.Pool
 )
 
 func init() {
@@ -42,11 +41,6 @@ func init() {
 	boSpotWsPublicBBOInnerPool = sync.Pool{
 		New: func() any {
 			return &BigoneSpotBBO{}
-		},
-	}
-	boSpotWsPublicBBOsInnerPool = sync.Pool{
-		New: func() any {
-			return &BigoneSpotBBOs{}
 		},
 	}
 }
@@ -91,7 +85,6 @@ func (bo *Bigone) spotWsPublicStream(event string, channels []string) {
 	if len(channels) == 0 {
 		return
 	}
-	bboSymbols := make([]string, 0, 4)
 	for _, c := range channels {
 		arr := strings.Split(c, "@")
 		if arr[0] == "orderbook5" {
@@ -106,16 +99,15 @@ func (bo *Bigone) spotWsPublicStream(event string, channels []string) {
 					bo.spotWsPublicWrite(req)
 				}
 			}
-		} else if arr[0] == "bbo" { // 用ticker实现
-			var symbolArr []string
-			if len(arr) > 1 && len(arr[1]) > 0 {
-				symbolArr = strings.Split(arr[1], ",")
-			} else {
+		} else if arr[0] == "bbo" {
+			if len(arr) < 2 || len(arr[1]) == 0 {
 				continue
 			}
-			for _, v := range symbolArr {
-				if sym := bo.getSpotSymbol(v); sym != "" {
-					bboSymbols = append(bboSymbols, sym)
+			for _, v := range strings.Split(arr[1], ",") {
+				if symbol := bo.getSpotSymbol(v); symbol != "" {
+					req := fmt.Sprintf(`{"requestId":"%s","`+event+`MarketBookTickerRequest":{"market":"%s"}}`,
+						gutils.RandomStr(8), symbol)
+					bo.spotWsPublicWrite(req)
 				}
 			}
 		} else if arr[0] == "trades" {
@@ -131,12 +123,6 @@ func (bo *Bigone) spotWsPublicStream(event string, channels []string) {
 				}
 			}
 		}
-	}
-	if len(bboSymbols) > 0 {
-		jv, _ := json.Marshal(bboSymbols)
-		req := fmt.Sprintf(`{"requestId":"%s","`+event+`MarketsTickerRequest":{"markets":%s}}`,
-			gutils.RandomStr(8), string(jv))
-		bo.spotWsPublicWrite(req)
 	}
 }
 func (bo *Bigone) spotWsPublicWrite(req string) {
@@ -210,10 +196,10 @@ func (bo *Bigone) SpotWsPublicLoop(ch chan<- any) {
 			if symbol, ok := bo.spotWsHandleOrderBookUpdate(msg.DepthUpdate); ok {
 				bo.spotWsHandleOrderBook5(symbol, ch)
 			}
-		} else if msg.TickerSnap != nil {
-			bo.spotWsHandleBBOSnap(msg.TickerSnap, ch)
-		} else if msg.TickerUpdate != nil {
-			bo.spotWsHandleBBO(msg.TickerUpdate, ch)
+		} else if msg.BBOSnap != nil {
+			bo.spotWsHandleBBO(msg.BBOSnap, ch)
+		} else if msg.BBOUpdate != nil {
+			bo.spotWsHandleBBO(msg.BBOUpdate, ch)
 		} else if msg.TradeSnap != nil {
 			bo.spotWsHandleTradeSpap(msg.TradeSnap, ch)
 		} else if msg.TradeUpdate != nil {
@@ -342,92 +328,38 @@ func (bo *Bigone) spotWsHandleBBO(data []byte, ch chan<- any) {
 	defer boSpotWsPublicBBOInnerPool.Put(bbo)
 	bbo.reset()
 	if err := easyjson.Unmarshal(data, bbo); err == nil {
-		symbol := bo.convSymbol(bo.spotWsPublicSymbolMap, bbo.Ticker.Symbol)
-		cached, ok := bo.spotWsBBOCache[symbol]
-		if !ok {
+		symbol := bo.convSymbol(bo.spotWsPublicSymbolMap, bbo.BookTicker.Symbol)
+		if symbol == "" || !bo.spotWsBboAllow(symbol) { // n毫秒内的BBO丢弃
 			return
 		}
-		bidPrice, err := decimal.NewFromString(bbo.Ticker.Bid.Price)
+		bidPrice, err := decimal.NewFromString(bbo.BookTicker.BidPrice)
 		if err != nil {
 			return
 		}
-		bidQty, err := decimal.NewFromString(bbo.Ticker.Bid.Qty)
+		bidQty, err := decimal.NewFromString(bbo.BookTicker.BidQty)
 		if err != nil {
 			return
 		}
-		askPrice, err := decimal.NewFromString(bbo.Ticker.Ask.Price)
+		askPrice, err := decimal.NewFromString(bbo.BookTicker.AskPrice)
 		if err != nil {
 			return
 		}
-		askQty, err := decimal.NewFromString(bbo.Ticker.Ask.Qty)
+		askQty, err := decimal.NewFromString(bbo.BookTicker.AskQty)
 		if err != nil {
 			return
 		}
-		cachedUpdated := false
-		if bidPrice.IsPositive() &&
-			(!bidPrice.Equal(cached.BidPrice) ||
-				!bidQty.Equal(cached.BidQty)) {
-			cached.BidPrice = bidPrice
-			cached.BidQty = bidQty
-			cachedUpdated = true
+		if !bidPrice.IsPositive() || !bidQty.IsPositive() ||
+			!askPrice.IsPositive() || !askQty.IsPositive() {
+			return
 		}
-		if askPrice.IsPositive() &&
-			(!askPrice.Equal(cached.AskPrice) ||
-				!askQty.Equal(cached.AskQty)) {
-			cached.AskPrice = askPrice
-			cached.AskQty = askQty
-			cachedUpdated = true
-		}
-		if cachedUpdated {
-			if !bo.spotWsBboAllow(symbol) { // n毫秒内的BBO丢弃
-				return
-			}
-			obd := wsPublicBBOPool.Get().(*BestBidAsk)
-			obd.Symbol = symbol
-			obd.Time = 0 // Bigone不提供
-			obd.BidPrice = cached.BidPrice
-			obd.BidQty = cached.BidQty
-			obd.AskPrice = cached.AskPrice
-			obd.AskQty = cached.AskQty
-			ch <- obd
-		}
-	}
-}
-func (bo *Bigone) spotWsHandleBBOSnap(data []byte, ch chan<- any) {
-	bbos := boSpotWsPublicBBOsInnerPool.Get().(*BigoneSpotBBOs)
-	defer boSpotWsPublicBBOsInnerPool.Put(bbos)
-	bbos.reset()
-	if err := easyjson.Unmarshal(data, bbos); err == nil {
-		for i := range bbos.Tickers {
-			symbol := bo.convSymbol(bo.spotWsPublicSymbolMap, bbos.Tickers[i].Symbol)
-			bidPrice, err := decimal.NewFromString(bbos.Tickers[i].Bid.Price)
-			if err != nil {
-				continue
-			}
-			bidQty, err := decimal.NewFromString(bbos.Tickers[i].Bid.Qty)
-			if err != nil {
-				continue
-			}
-			askPrice, err := decimal.NewFromString(bbos.Tickers[i].Ask.Price)
-			if err != nil {
-				continue
-			}
-			askQty, err := decimal.NewFromString(bbos.Tickers[i].Ask.Qty)
-			if err != nil {
-				continue
-			}
-			obd := wsPublicBBOPool.Get().(*BestBidAsk)
-			obd.Symbol = symbol
-			obd.Time = 0 // Bigone不提供
-			obd.BidPrice = bidPrice
-			obd.BidQty = bidQty
-			obd.AskPrice = askPrice
-			obd.AskQty = askQty
-			obd2 := BestBidAsk{}
-			obd2 = *obd
-			bo.spotWsBBOCache[obd.Symbol] = &obd2
-			ch <- obd
-		}
+		obd := wsPublicBBOPool.Get().(*BestBidAsk)
+		obd.Symbol = symbol
+		obd.Time = 0 // Bigone不提供
+		obd.BidPrice = bidPrice
+		obd.BidQty = bidQty
+		obd.AskPrice = askPrice
+		obd.AskQty = askQty
+		ch <- obd
 	}
 }
 func (bo *Bigone) spotWsHandleTradeSpap(data []byte, ch chan<- any) {

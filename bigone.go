@@ -35,7 +35,6 @@ type Bigone struct {
 	spotWsOrderBookBids            map[string]*treemap.Map[decimal.Decimal, string]
 	spotWsOrderBookAsks            map[string]*treemap.Map[decimal.Decimal, string]
 	spotWsOrderBookSeqId           map[string]string
-	spotWsBBOCache                 map[string]*BestBidAsk
 
 	// 交易所符号 -> 标准符号缓存(BTC-USDT -> BTCUSDT)
 	// 公有流与私有流各用各的表, 分别由各自的goroutine处理, 因此都不用加锁
@@ -103,7 +102,6 @@ func (bo *Bigone) Init() error {
 	bo.spotWsOrderBookBids = make(map[string]*treemap.Map[decimal.Decimal, string], 512)
 	bo.spotWsOrderBookAsks = make(map[string]*treemap.Map[decimal.Decimal, string], 512)
 	bo.spotWsOrderBookSeqId = make(map[string]string, 16)
-	bo.spotWsBBOCache = make(map[string]*BestBidAsk, 16)
 	bo.spotWsPublicSymbolMap = make(map[string]string, 128)
 	bo.spotWsPrivateSymbolMap = make(map[string]string, 16)
 

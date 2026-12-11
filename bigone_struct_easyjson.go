@@ -46,17 +46,17 @@ func easyjson12993614DecodeGithubComShaovieCex(in *jlexer.Lexer, out *BigoneSpot
 			} else {
 				(out.DepthUpdate).UnmarshalEasyJSON(in)
 			}
-		case "tickersSnapshot":
+		case "bookTickerSnapshot":
 			if in.IsNull() {
 				in.Skip()
 			} else {
-				(out.TickerSnap).UnmarshalEasyJSON(in)
+				(out.BBOSnap).UnmarshalEasyJSON(in)
 			}
-		case "tickerUpdate":
+		case "bookTickerUpdate":
 			if in.IsNull() {
 				in.Skip()
 			} else {
-				(out.TickerUpdate).UnmarshalEasyJSON(in)
+				(out.BBOUpdate).UnmarshalEasyJSON(in)
 			}
 		case "tradesSnapshot":
 			if in.IsNull() {
@@ -100,14 +100,14 @@ func easyjson12993614EncodeGithubComShaovieCex(out *jwriter.Writer, in BigoneSpo
 		out.Raw((in.DepthUpdate).MarshalJSON())
 	}
 	{
-		const prefix string = ",\"tickersSnapshot\":"
+		const prefix string = ",\"bookTickerSnapshot\":"
 		out.RawString(prefix)
-		out.Raw((in.TickerSnap).MarshalJSON())
+		out.Raw((in.BBOSnap).MarshalJSON())
 	}
 	{
-		const prefix string = ",\"tickerUpdate\":"
+		const prefix string = ",\"bookTickerUpdate\":"
 		out.RawString(prefix)
-		out.Raw((in.TickerUpdate).MarshalJSON())
+		out.Raw((in.BBOUpdate).MarshalJSON())
 	}
 	{
 		const prefix string = ",\"tradesSnapshot\":"
@@ -1037,7 +1037,7 @@ func (v *BigoneSpotOrderBook) UnmarshalJSON(data []byte) error {
 func (v *BigoneSpotOrderBook) UnmarshalEasyJSON(l *jlexer.Lexer) {
 	easyjson12993614DecodeGithubComShaovieCex7(l, v)
 }
-func easyjson12993614DecodeGithubComShaovieCex8(in *jlexer.Lexer, out *BigoneSpotBBOs) {
+func easyjson12993614DecodeGithubComShaovieCex8(in *jlexer.Lexer, out *BigoneSpotBBO) {
 	isTopLevel := in.IsStart()
 	if in.IsNull() {
 		if isTopLevel {
@@ -1051,59 +1051,8 @@ func easyjson12993614DecodeGithubComShaovieCex8(in *jlexer.Lexer, out *BigoneSpo
 		key := in.UnsafeFieldName(false)
 		in.WantColon()
 		switch key {
-		case "tickers":
-			if in.IsNull() {
-				in.Skip()
-				out.Tickers = nil
-			} else {
-				in.Delim('[')
-				if out.Tickers == nil {
-					if !in.IsDelim(']') {
-						out.Tickers = make([]struct {
-							Symbol string `json:"market"`
-							Bid    struct {
-								Price string `json:"price"`
-								Qty   string `json:"amount"`
-							} `json:"bid"`
-							Ask struct {
-								Price string `json:"price"`
-								Qty   string `json:"amount"`
-							} `json:"ask"`
-						}, 0, 0)
-					} else {
-						out.Tickers = []struct {
-							Symbol string `json:"market"`
-							Bid    struct {
-								Price string `json:"price"`
-								Qty   string `json:"amount"`
-							} `json:"bid"`
-							Ask struct {
-								Price string `json:"price"`
-								Qty   string `json:"amount"`
-							} `json:"ask"`
-						}{}
-					}
-				} else {
-					out.Tickers = (out.Tickers)[:0]
-				}
-				for !in.IsDelim(']') {
-					var v7 struct {
-						Symbol string `json:"market"`
-						Bid    struct {
-							Price string `json:"price"`
-							Qty   string `json:"amount"`
-						} `json:"bid"`
-						Ask struct {
-							Price string `json:"price"`
-							Qty   string `json:"amount"`
-						} `json:"ask"`
-					}
-					easyjson12993614Decode2(in, &v7)
-					out.Tickers = append(out.Tickers, v7)
-					in.WantComma()
-				}
-				in.Delim(']')
-			}
+		case "bookTicker":
+			easyjson12993614Decode2(in, &out.BookTicker)
 		default:
 			in.SkipRecursive()
 		}
@@ -1114,62 +1063,48 @@ func easyjson12993614DecodeGithubComShaovieCex8(in *jlexer.Lexer, out *BigoneSpo
 		in.Consumed()
 	}
 }
-func easyjson12993614EncodeGithubComShaovieCex8(out *jwriter.Writer, in BigoneSpotBBOs) {
+func easyjson12993614EncodeGithubComShaovieCex8(out *jwriter.Writer, in BigoneSpotBBO) {
 	out.RawByte('{')
 	first := true
 	_ = first
 	{
-		const prefix string = ",\"tickers\":"
+		const prefix string = ",\"bookTicker\":"
 		out.RawString(prefix[1:])
-		if in.Tickers == nil && (out.Flags&jwriter.NilSliceAsEmpty) == 0 {
-			out.RawString("null")
-		} else {
-			out.RawByte('[')
-			for v8, v9 := range in.Tickers {
-				if v8 > 0 {
-					out.RawByte(',')
-				}
-				easyjson12993614Encode2(out, v9)
-			}
-			out.RawByte(']')
-		}
+		easyjson12993614Encode2(out, in.BookTicker)
 	}
 	out.RawByte('}')
 }
 
 // MarshalJSON supports json.Marshaler interface
-func (v BigoneSpotBBOs) MarshalJSON() ([]byte, error) {
+func (v BigoneSpotBBO) MarshalJSON() ([]byte, error) {
 	w := jwriter.Writer{}
 	easyjson12993614EncodeGithubComShaovieCex8(&w, v)
 	return w.Buffer.BuildBytes(), w.Error
 }
 
 // MarshalEasyJSON supports easyjson.Marshaler interface
-func (v BigoneSpotBBOs) MarshalEasyJSON(w *jwriter.Writer) {
+func (v BigoneSpotBBO) MarshalEasyJSON(w *jwriter.Writer) {
 	easyjson12993614EncodeGithubComShaovieCex8(w, v)
 }
 
 // UnmarshalJSON supports json.Unmarshaler interface
-func (v *BigoneSpotBBOs) UnmarshalJSON(data []byte) error {
+func (v *BigoneSpotBBO) UnmarshalJSON(data []byte) error {
 	r := jlexer.Lexer{Data: data}
 	easyjson12993614DecodeGithubComShaovieCex8(&r, v)
 	return r.Error()
 }
 
 // UnmarshalEasyJSON supports easyjson.Unmarshaler interface
-func (v *BigoneSpotBBOs) UnmarshalEasyJSON(l *jlexer.Lexer) {
+func (v *BigoneSpotBBO) UnmarshalEasyJSON(l *jlexer.Lexer) {
 	easyjson12993614DecodeGithubComShaovieCex8(l, v)
 }
 func easyjson12993614Decode2(in *jlexer.Lexer, out *struct {
-	Symbol string `json:"market"`
-	Bid    struct {
-		Price string `json:"price"`
-		Qty   string `json:"amount"`
-	} `json:"bid"`
-	Ask struct {
-		Price string `json:"price"`
-		Qty   string `json:"amount"`
-	} `json:"ask"`
+	Symbol   string `json:"market"`
+	BidPrice string `json:"bidPrice"`
+	BidQty   string `json:"bidAmount"`
+	AskPrice string `json:"askPrice"`
+	AskQty   string `json:"askAmount"`
+	ChangeId string `json:"changeId"`
 }) {
 	isTopLevel := in.IsStart()
 	if in.IsNull() {
@@ -1190,10 +1125,36 @@ func easyjson12993614Decode2(in *jlexer.Lexer, out *struct {
 			} else {
 				out.Symbol = string(in.String())
 			}
-		case "bid":
-			easyjson12993614Decode3(in, &out.Bid)
-		case "ask":
-			easyjson12993614Decode3(in, &out.Ask)
+		case "bidPrice":
+			if in.IsNull() {
+				in.Skip()
+			} else {
+				out.BidPrice = string(in.String())
+			}
+		case "bidAmount":
+			if in.IsNull() {
+				in.Skip()
+			} else {
+				out.BidQty = string(in.String())
+			}
+		case "askPrice":
+			if in.IsNull() {
+				in.Skip()
+			} else {
+				out.AskPrice = string(in.String())
+			}
+		case "askAmount":
+			if in.IsNull() {
+				in.Skip()
+			} else {
+				out.AskQty = string(in.String())
+			}
+		case "changeId":
+			if in.IsNull() {
+				in.Skip()
+			} else {
+				out.ChangeId = string(in.String())
+			}
 		default:
 			in.SkipRecursive()
 		}
@@ -1205,15 +1166,12 @@ func easyjson12993614Decode2(in *jlexer.Lexer, out *struct {
 	}
 }
 func easyjson12993614Encode2(out *jwriter.Writer, in struct {
-	Symbol string `json:"market"`
-	Bid    struct {
-		Price string `json:"price"`
-		Qty   string `json:"amount"`
-	} `json:"bid"`
-	Ask struct {
-		Price string `json:"price"`
-		Qty   string `json:"amount"`
-	} `json:"ask"`
+	Symbol   string `json:"market"`
+	BidPrice string `json:"bidPrice"`
+	BidQty   string `json:"bidAmount"`
+	AskPrice string `json:"askPrice"`
+	AskQty   string `json:"askAmount"`
+	ChangeId string `json:"changeId"`
 }) {
 	out.RawByte('{')
 	first := true
@@ -1224,133 +1182,29 @@ func easyjson12993614Encode2(out *jwriter.Writer, in struct {
 		out.String(string(in.Symbol))
 	}
 	{
-		const prefix string = ",\"bid\":"
+		const prefix string = ",\"bidPrice\":"
 		out.RawString(prefix)
-		easyjson12993614Encode3(out, in.Bid)
+		out.String(string(in.BidPrice))
 	}
 	{
-		const prefix string = ",\"ask\":"
+		const prefix string = ",\"bidAmount\":"
 		out.RawString(prefix)
-		easyjson12993614Encode3(out, in.Ask)
+		out.String(string(in.BidQty))
+	}
+	{
+		const prefix string = ",\"askPrice\":"
+		out.RawString(prefix)
+		out.String(string(in.AskPrice))
+	}
+	{
+		const prefix string = ",\"askAmount\":"
+		out.RawString(prefix)
+		out.String(string(in.AskQty))
+	}
+	{
+		const prefix string = ",\"changeId\":"
+		out.RawString(prefix)
+		out.String(string(in.ChangeId))
 	}
 	out.RawByte('}')
-}
-func easyjson12993614Decode3(in *jlexer.Lexer, out *struct {
-	Price string `json:"price"`
-	Qty   string `json:"amount"`
-}) {
-	isTopLevel := in.IsStart()
-	if in.IsNull() {
-		if isTopLevel {
-			in.Consumed()
-		}
-		in.Skip()
-		return
-	}
-	in.Delim('{')
-	for !in.IsDelim('}') {
-		key := in.UnsafeFieldName(false)
-		in.WantColon()
-		switch key {
-		case "price":
-			if in.IsNull() {
-				in.Skip()
-			} else {
-				out.Price = string(in.String())
-			}
-		case "amount":
-			if in.IsNull() {
-				in.Skip()
-			} else {
-				out.Qty = string(in.String())
-			}
-		default:
-			in.SkipRecursive()
-		}
-		in.WantComma()
-	}
-	in.Delim('}')
-	if isTopLevel {
-		in.Consumed()
-	}
-}
-func easyjson12993614Encode3(out *jwriter.Writer, in struct {
-	Price string `json:"price"`
-	Qty   string `json:"amount"`
-}) {
-	out.RawByte('{')
-	first := true
-	_ = first
-	{
-		const prefix string = ",\"price\":"
-		out.RawString(prefix[1:])
-		out.String(string(in.Price))
-	}
-	{
-		const prefix string = ",\"amount\":"
-		out.RawString(prefix)
-		out.String(string(in.Qty))
-	}
-	out.RawByte('}')
-}
-func easyjson12993614DecodeGithubComShaovieCex9(in *jlexer.Lexer, out *BigoneSpotBBO) {
-	isTopLevel := in.IsStart()
-	if in.IsNull() {
-		if isTopLevel {
-			in.Consumed()
-		}
-		in.Skip()
-		return
-	}
-	in.Delim('{')
-	for !in.IsDelim('}') {
-		key := in.UnsafeFieldName(false)
-		in.WantColon()
-		switch key {
-		case "ticker":
-			easyjson12993614Decode2(in, &out.Ticker)
-		default:
-			in.SkipRecursive()
-		}
-		in.WantComma()
-	}
-	in.Delim('}')
-	if isTopLevel {
-		in.Consumed()
-	}
-}
-func easyjson12993614EncodeGithubComShaovieCex9(out *jwriter.Writer, in BigoneSpotBBO) {
-	out.RawByte('{')
-	first := true
-	_ = first
-	{
-		const prefix string = ",\"ticker\":"
-		out.RawString(prefix[1:])
-		easyjson12993614Encode2(out, in.Ticker)
-	}
-	out.RawByte('}')
-}
-
-// MarshalJSON supports json.Marshaler interface
-func (v BigoneSpotBBO) MarshalJSON() ([]byte, error) {
-	w := jwriter.Writer{}
-	easyjson12993614EncodeGithubComShaovieCex9(&w, v)
-	return w.Buffer.BuildBytes(), w.Error
-}
-
-// MarshalEasyJSON supports easyjson.Marshaler interface
-func (v BigoneSpotBBO) MarshalEasyJSON(w *jwriter.Writer) {
-	easyjson12993614EncodeGithubComShaovieCex9(w, v)
-}
-
-// UnmarshalJSON supports json.Unmarshaler interface
-func (v *BigoneSpotBBO) UnmarshalJSON(data []byte) error {
-	r := jlexer.Lexer{Data: data}
-	easyjson12993614DecodeGithubComShaovieCex9(&r, v)
-	return r.Error()
-}
-
-// UnmarshalEasyJSON supports easyjson.Unmarshaler interface
-func (v *BigoneSpotBBO) UnmarshalEasyJSON(l *jlexer.Lexer) {
-	easyjson12993614DecodeGithubComShaovieCex9(l, v)
 }
