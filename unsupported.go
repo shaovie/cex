@@ -11,6 +11,7 @@ type Unsupported struct {
 
 // = spot
 func (us *Unsupported) SpotSupported() bool            { return false }
+func (us *Unsupported) SpotClientOrderIdLen() int       { return 0 }
 func (us *Unsupported) SpotServerTime() (int64, error) { return 0, errors.New("not support") }
 func (us *Unsupported) SpotLoadAllPairRule() (map[string]*SpotExchangePairRule, error) {
 	return nil, errors.New("not support")

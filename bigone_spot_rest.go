@@ -13,6 +13,7 @@ import (
 func (bo *Bigone) SpotSupported() bool {
 	return true
 }
+func (bo *Bigone) SpotClientOrderIdLen() int { return 36 }
 func (bo *Bigone) SpotServerTime() (int64, error) {
 	url := boSpotEndpoint + "/ping"
 	_, resp, err := bo.Get(url, boApiDeadline, nil)

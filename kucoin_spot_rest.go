@@ -13,6 +13,7 @@ import (
 func (kc *Kucoin) SpotSupported() bool {
 	return true
 }
+func (kc *Kucoin) SpotClientOrderIdLen() int { return 40 }
 func (kc *Kucoin) SpotLoadAllPairRule() (map[string]*SpotExchangePairRule, error) {
 	path := "/api/ua/v1/market/instrument"
 	params := "tradeType=SPOT"

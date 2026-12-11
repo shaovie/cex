@@ -14,6 +14,7 @@ import (
 func (kk *Kraken) SpotSupported() bool {
 	return true
 }
+func (kk *Kraken) SpotClientOrderIdLen() int { return 18 }
 func (kk *Kraken) SpotServerTime() (int64, error) {
 	url := kkSpotEndpoint + "/0/public/Time"
 	_, resp, err := kk.Get(url, kkApiDeadline, nil)

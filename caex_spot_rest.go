@@ -41,6 +41,7 @@ type CaexSpotOrder struct {
 func (ca *Caex) SpotSupported() bool {
 	return true
 }
+func (ca *Caex) SpotClientOrderIdLen() int { return 32 } // 没有明确说明
 func (ca *Caex) SpotServerTime() (int64, error) {
 	_, resp, err := ca.Get(caexEndpoint+"/api/v1/time", caexApiDeadline, nil)
 	if err != nil {

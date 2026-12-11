@@ -13,6 +13,7 @@ import (
 func (bg *Bitget) SpotSupported() bool {
 	return true
 }
+func (bg *Bitget) SpotClientOrderIdLen() int { return 32 }
 
 // SpotServerTime 统一账户没有独立的服务器时间接口, 用公共接口
 func (bg *Bitget) SpotServerTime() (int64, error) {

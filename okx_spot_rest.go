@@ -15,6 +15,7 @@ import (
 func (ok *Okx) SpotSupported() bool {
 	return true
 }
+func (ok *Okx) SpotClientOrderIdLen() int { return 32 }
 func (ok *Okx) SpotServerTime() (int64, error) {
 	url := okUniEndpoint + "/api/v5/public/time"
 	_, resp, err := ok.Get(url, okApiDeadline, nil)

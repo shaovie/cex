@@ -13,6 +13,7 @@ import (
 func (bn *Binance) SpotSupported() bool {
 	return true
 }
+func (bn *Binance) SpotClientOrderIdLen() int { return 30 } // 没有明确说明
 func (bn *Binance) SpotServerTime() (int64, error) {
 	url := bnSpotEndpoint + "/api/v3/time"
 	_, resp, err := bn.Get(url, bnApiDeadline, nil)

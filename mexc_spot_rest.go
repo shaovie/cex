@@ -12,6 +12,7 @@ import (
 func (mc *Mexc) SpotSupported() bool {
 	return true
 }
+func (mc *Mexc) SpotClientOrderIdLen() int { return 32 } // 没有明确说明
 func (mc *Mexc) SpotServerTime() (int64, error) {
 	link := mcUniEndpoint + "/api/v3/time"
 	_, resp, err := mc.Get(link, mcApiDeadline, nil)

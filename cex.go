@@ -17,6 +17,7 @@ type Exchanger interface {
 	//= spot
 	// rest api
 	SpotSupported() bool
+	SpotClientOrderIdLen() int      // 自定义订单ID最大长度, 0表示不支持ClientOrderId
 	SpotServerTime() (int64, error) // millisecond
 	SpotLoadAllPairRule() (map[string]*SpotExchangePairRule, error)
 	SpotGetAll24hTicker() (map[string]Pub24hTicker, error) // bigone 不支持

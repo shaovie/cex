@@ -15,6 +15,7 @@ import (
 func (gt *Gate) SpotSupported() bool {
 	return true
 }
+func (gt *Gate) SpotClientOrderIdLen() int { return 28 }
 func (gt *Gate) SpotWsPublicDepthMode() SpotDepthMode {
 	return SpotDepthWsSnapshot
 }

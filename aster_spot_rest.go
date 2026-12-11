@@ -32,6 +32,7 @@ type AsterSpotOrder struct {
 func (as *Aster) SpotSupported() bool {
 	return true
 }
+func (as *Aster) SpotClientOrderIdLen() int { return 32 }
 func (as *Aster) SpotServerTime() (int64, error) {
 	link := asSpotEndpoint + "/api/v3/time"
 	_, resp, err := as.Get(link, asApiDeadline, nil)

@@ -13,6 +13,7 @@ import (
 func (bb *Bybit) SpotSupported() bool {
 	return true
 }
+func (bb *Bybit) SpotClientOrderIdLen() int { return 36 }
 func (bb *Bybit) SpotServerTime() (int64, error) {
 	return bb.serverTime()
 }
