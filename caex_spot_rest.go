@@ -402,7 +402,7 @@ func (ca *Caex) spotGetOrderList(path, params, symbol string) ([]*SpotOrder, err
 	}
 	return dl, nil
 }
-func (ca *Caex) SpotPlaceOrderMultipleSupported() bool { return true }
+func (ca *Caex) SpotPlaceOrderMultipleSupported() int { return 20 }
 
 type caexBatchOrder struct {
 	Symbol           string `json:"symbol"`
@@ -507,7 +507,7 @@ func (ca *Caex) spotPlaceOrderBatch(orders []SpotPostOrder) ([]PostOrderResult, 
 	}
 	return res, nil
 }
-func (ca *Caex) SpotCancelOrderMultipleSupported() bool { return true }
+func (ca *Caex) SpotCancelOrderMultipleSupported() int { return 100 }
 func (ca *Caex) SpotCancelOrderMultiple(symbol string /*BTCUSDT*/, orderIds, cltIds []string) error {
 	if len(orderIds) == 0 && len(cltIds) == 0 {
 		return errors.New(ca.Name() + " orderIds or cltIds empty!")

@@ -182,7 +182,7 @@ func (bo *Bigone) SpotGetBBO(symbol string) (BestBidAsk, error) {
 		AskQty:   recv.Data.Ask.Qty,
 	}, nil
 }
-func (bo *Bigone) SpotPlaceOrderMultipleSupported() bool { return true }
+func (bo *Bigone) SpotPlaceOrderMultipleSupported() int { return 10 }
 func (bo *Bigone) SpotPlaceOrderMultiple(orders []SpotPostOrder) ([]PostOrderResult, error) {
 	if len(orders) == 0 {
 		return nil, errors.New(bo.Name() + " orders empty!")
@@ -345,6 +345,107 @@ func (bo *Bigone) SpotCancelOrder(symbol, orderId, cltId string) error {
 	st := bo.toStdOrderStatus(ret.Data.Status)
 	if st != "CANCELED" {
 		return errors.New(bo.Name() + " cancel failed! status now: " + ret.Data.Status)
+	}
+	return nil
+}
+func (bo *Bigone) SpotCancelOrderMultipleSupported() int { return 10 }
+
+// SpotCancelOrderMultiple 批量撤单: order_ids和client_order_ids分开请求, 每批最多10个
+func (bo *Bigone) SpotCancelOrderMultiple(_ string, orderIds, cltIds []string) error {
+	if len(orderIds) == 0 && len(cltIds) == 0 {
+		return errors.New(bo.Name() + " orderIds or cltIds empty!")
+	}
+	orderIdU64 := make([]uint64, 0, len(orderIds))
+	for _, v := range orderIds {
+		id, err := strconv.ParseUint(v, 10, 64)
+		if err != nil || id == 0 {
+			return errors.New(bo.Name() + " invalid orderId! " + v)
+		}
+		orderIdU64 = append(orderIdU64, id)
+	}
+	for i := 0; i < len(orderIdU64); i += 10 {
+		end := min(i+10, len(orderIdU64))
+		payload, _ := json.Marshal(struct {
+			OrderIds []uint64 `json:"order_ids"`
+		}{OrderIds: orderIdU64[i:end]})
+		if err := bo.spotCancelOrderBatch(payload, end-i); err != nil {
+			return err
+		}
+	}
+	for i := 0; i < len(cltIds); i += 10 {
+		end := min(i+10, len(cltIds))
+		payload, _ := json.Marshal(struct {
+			ClientOrderIds []string `json:"client_order_ids"`
+		}{ClientOrderIds: cltIds[i:end]})
+		if err := bo.spotCancelOrderBatch(payload, end-i); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+func (bo *Bigone) spotCancelOrderBatch(payload []byte, count int) error {
+	url := boSpotEndpoint + "/viewer/orders/cancel/multi"
+	header := map[string]string{
+		"Content-Type":  "application/json",
+		"Authorization": "Bearer " + bo.jwt(),
+	}
+	respCode, resp, err := bo.Post(url, payload, boApiDeadline, header)
+	if err != nil {
+		return errors.New(bo.Name() + " batch cancel net error! " + err.Error())
+	}
+	type cancelResult struct {
+		OrderId       uint64 `json:"order_id"`
+		ClientOrderId string `json:"client_order_id"`
+		Status        string `json:"status"`
+		Code          int    `json:"code"`
+		Message       string `json:"message"`
+	}
+	ret := struct {
+		Code    int            `json:"code"`
+		Message string         `json:"message"`
+		Data    []cancelResult `json:"data"`
+	}{}
+	if err = json.Unmarshal(resp, &ret); err != nil {
+		return errors.New(bo.Name() + " batch cancel unmarshal fail! " + err.Error() +
+			" http=" + strconv.Itoa(respCode))
+	}
+	if ret.Code != 0 {
+		return errors.New(bo.Name() + " batch cancel fail! " + ret.Message)
+	}
+	if len(ret.Data) != count {
+		return errors.New(bo.Name() + " batch cancel result count mismatch! check orders before retry")
+	}
+	desc := func(v cancelResult) string {
+		id := "orderId=" + strconv.FormatUint(v.OrderId, 10)
+		if v.ClientOrderId != "" {
+			id += " clientOrderId=" + v.ClientOrderId
+		}
+		return id + " status=" + v.Status + " code=" + strconv.Itoa(v.Code) +
+			" message=" + v.Message
+	}
+	success, failMsg, unknownMsg := 0, "", ""
+	for _, v := range ret.Data {
+		if v.Status == "cancelled" {
+			success++
+			continue
+		}
+		switch v.Status {
+		case "unknown", "not_attempted":
+			if unknownMsg == "" {
+				unknownMsg = desc(v)
+			}
+		default:
+			if failMsg == "" {
+				failMsg = desc(v)
+			}
+		}
+	}
+	if unknownMsg != "" {
+		return errors.New(bo.Name() + " batch cancel result unknown! " + unknownMsg +
+			"; check orders before retry")
+	}
+	if success == 0 {
+		return errors.New(bo.Name() + " batch cancel all fail! " + failMsg)
 	}
 	return nil
 }

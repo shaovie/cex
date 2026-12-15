@@ -349,7 +349,7 @@ func (bg *Bitget) SpotPlaceOrder(symbol, cltId string, /*BTCUSDT*/
 	return ret.Data.OrderId, nil
 }
 
-func (bg *Bitget) SpotPlaceOrderMultipleSupported() bool { return true }
+func (bg *Bitget) SpotPlaceOrderMultipleSupported() int { return 20 }
 
 // SpotPlaceOrderMultiple 批量下单: 一次最多20单, 超过自动分批; 支持部分成功
 // 市价买qty用计价币金额, 市价卖用交易币数量; postOnly优先
@@ -480,7 +480,7 @@ func (bg *Bitget) SpotCancelOrder(symbol string /*BTCUSDT*/, orderId, cltId stri
 	return nil
 }
 
-func (bg *Bitget) SpotCancelOrderMultipleSupported() bool { return true }
+func (bg *Bitget) SpotCancelOrderMultipleSupported() int { return 20 }
 
 // SpotCancelOrderMultiple 批量撤单: 一次最多20单, 超过自动分批; 支持部分成功
 // 文档要求同一请求只能用orderId或clientOid其中一种, 所以orderIds和cltIds分开各发一次

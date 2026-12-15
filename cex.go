@@ -40,15 +40,15 @@ type Exchanger interface {
 	SpotPlaceOrder(symbol, cltId string, price, amt, qty decimal.Decimal,
 		side, timeInForce, orderType string, postOnly bool) (string, error)
 	// 批量下单: bigone (支持部分成功)
-	SpotPlaceOrderMultipleSupported() bool
+	SpotPlaceOrderMultipleSupported() int // 0不支持, >0单批最大数量
 	// 返回下单成功的结果(顺序不保证), error并不代表全部失败，结果为空才是全部失败
 	SpotPlaceOrderMultiple([]SpotPostOrder) ([]PostOrderResult, error)
 	// orderId, cltId 二选一
 	SpotCancelOrder(symbol string /*BTCUSDT*/, orderId, cltId string) error
 	// 修改订单: orderId, cltId 二选一; price/qty为零表示不修改该项; postOnly仅对限价单有效
 	SpotAmendOrder(symbol, orderId, cltId string, price, qty decimal.Decimal, postOnly bool) (string, error)
-	// 批量撤单: 暂无交易所实现 (支持部分成功)
-	SpotCancelOrderMultipleSupported() bool
+	// 批量撤单 (支持部分成功)
+	SpotCancelOrderMultipleSupported() int // 0不支持, >0单批最大数量
 	SpotCancelOrderMultiple(symbol string /*BTCUSDT*/, orderIds, cltIds []string) error
 	// orderId, cltId 二选一 (kraken 不支持cltId)
 	SpotGetOrder(symbol, orderId, cltId string) (*SpotOrder, error)

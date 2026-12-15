@@ -42,7 +42,7 @@ func (us *Unsupported) SpotPlaceOrder(symbol, cltId string, price, amt, qty deci
 func (us *Unsupported) SpotPlaceOrderMultiple([]SpotPostOrder) ([]PostOrderResult, error) {
 	return nil, errors.New("not support")
 }
-func (us *Unsupported) SpotPlaceOrderMultipleSupported() bool { return false }
+func (us *Unsupported) SpotPlaceOrderMultipleSupported() int { return 0 }
 func (us *Unsupported) SpotCancelOrder(symbol, orderId, cltId string) error {
 	return errors.New("not support")
 }
@@ -53,7 +53,7 @@ func (us *Unsupported) SpotAmendOrder(symbol, orderId, cltId string, price, qty 
 func (us *Unsupported) SpotCancelOrderMultiple(symbol string, orderIds, cltIds []string) error {
 	return errors.New("not support")
 }
-func (us *Unsupported) SpotCancelOrderMultipleSupported() bool { return false }
+func (us *Unsupported) SpotCancelOrderMultipleSupported() int { return 0 }
 func (us *Unsupported) SpotGetOrder(symbol, orderId, cltId string) (*SpotOrder, error) {
 	return nil, errors.New("not support")
 }

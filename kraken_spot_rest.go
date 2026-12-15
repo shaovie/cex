@@ -387,7 +387,7 @@ func (kk *Kraken) SpotAmendOrder(symbol, orderId, cltId string, price, qty decim
 	return recv.Result.AmendId, nil
 }
 
-func (kk *Kraken) SpotPlaceOrderMultipleSupported() bool { return true }
+func (kk *Kraken) SpotPlaceOrderMultipleSupported() int { return 15 }
 
 // SpotPlaceOrderMultiple 批量下单: 文档要求一次2~15单且只能同一个交易对
 // 只有1单时用单笔接口, 超过15单自动分批(不足2单的那批也用单笔接口)
@@ -514,7 +514,7 @@ func (kk *Kraken) spotPlaceOrderBatch(orders []SpotPostOrder) ([]PostOrderResult
 	return res, nil
 }
 
-func (kk *Kraken) SpotCancelOrderMultipleSupported() bool { return true }
+func (kk *Kraken) SpotCancelOrderMultipleSupported() int { return 50 }
 
 // SpotCancelOrderMultiple 批量撤单: txid和cl_ord_id都可以传, 只要有成功的就算成功
 func (kk *Kraken) SpotCancelOrderMultiple(symbol string, orderIds, cltIds []string) error {

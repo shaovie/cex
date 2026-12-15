@@ -313,7 +313,7 @@ func (gt *Gate) SpotPlaceOrder(symbol, clientId string,
 	return ret.OrderId, nil
 }
 
-func (gt *Gate) SpotPlaceOrderMultipleSupported() bool { return true }
+func (gt *Gate) SpotPlaceOrderMultipleSupported() int { return 10 }
 
 // SpotPlaceOrderMultiple 批量下单: 文档要求每单必须带text(自定义order id), 一次最多4个交易对且每对最多10单
 // 这里按交易对分组, 每组10单一批, 超出自动分批; 某一批失败立刻返回错误
@@ -462,7 +462,7 @@ func (gt *Gate) SpotCancelOrder(symbol string, orderId, cltId string) error {
 	return nil
 }
 
-func (gt *Gate) SpotCancelOrderMultipleSupported() bool { return true }
+func (gt *Gate) SpotCancelOrderMultipleSupported() int { return 20 }
 
 // SpotCancelOrderMultiple 批量撤单: 一次最多20单, 超出自动分批; 只要有成功的就算成功
 func (gt *Gate) SpotCancelOrderMultiple(symbol string, orderIds, cltIds []string) error {
