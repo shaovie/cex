@@ -33,6 +33,7 @@ type Binance struct {
 	spotWsPublicConnMtx   sync.Mutex
 	spotWsPublicClosed    bool
 	spotWsPublicClosedMtx sync.RWMutex
+	spotWsPublicSymbolMap map[string]string
 
 	spotWsPrivateConn      *websocket.Conn
 	spotWsPrivateConnMtx   sync.Mutex
@@ -125,6 +126,7 @@ func (bn *Binance) Debug(v bool) {
 func (bn *Binance) Init() error {
 	bn.resetBboThrottle()
 	bn.spotWsPublicClosed = true
+	bn.spotWsPublicSymbolMap = make(map[string]string, 128)
 	bn.spotWsPrivateClosed = true
 
 	bn.futuresWsPublicTyp = ""

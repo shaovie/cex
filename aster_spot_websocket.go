@@ -17,12 +17,11 @@ import (
 	"github.com/shaovie/gutils/ilog"
 )
 
-// Aster的公共频道: bbo=<symbol>@bookTicker orderbook5=<symbol>@depth5@100ms
+// Aster的公共频道: bbo=<symbol>@bookTicker
 // ticker=<symbol>@miniTicker trades=<symbol>@aggTrade
 var (
-	asSpotWsPubMsgPool          sync.Pool
-	asSpotWsPrivMsgPool         sync.Pool
-	asSpotWsPublicOrderBookPool sync.Pool
+	asSpotWsPubMsgPool  sync.Pool
+	asSpotWsPrivMsgPool sync.Pool
 )
 
 func init() {
@@ -34,14 +33,6 @@ func init() {
 	asSpotWsPrivMsgPool = sync.Pool{
 		New: func() any {
 			return &AsterSpotWsPrivMsg{}
-		},
-	}
-	asSpotWsPublicOrderBookPool = sync.Pool{
-		New: func() any {
-			return &AsterSpotOrderBook{
-				Bids: make([][2]decimal.Decimal, 0, 5),
-				Asks: make([][2]decimal.Decimal, 0, 5),
-			}
 		},
 	}
 }
@@ -97,8 +88,6 @@ func (as *Aster) spotWsPublicEvent(method string, channels []string) {
 			sym = strings.ToLower(sym)
 			if arr[0] == "bbo" {
 				params = append(params, sym+"@bookTicker")
-			} else if arr[0] == "orderbook5" {
-				params = append(params, sym+"@depth5@100ms")
 			} else if arr[0] == "ticker" {
 				params = append(params, sym+"@miniTicker")
 			} else if arr[0] == "trades" {
@@ -123,9 +112,6 @@ func (as *Aster) SpotWsPublicUnsubscribe(channels []string) {
 }
 func (as *Aster) SpotWsPublicTickerPoolPut(v any) {
 	wsPublicTickerPool.Put(v)
-}
-func (as *Aster) SpotWsPublicOrderBook5PoolPut(v any) {
-	wsPublicOrderBook5Pool.Put(v)
 }
 func (as *Aster) SpotWsPublicBBOPoolPut(v any) {
 	wsPublicBBOPool.Put(v)
@@ -219,8 +205,6 @@ func (as *Aster) spotWsHandlePublic(stream string, data []byte, ch chan<- any) {
 	l := len(stream)
 	if l > 11 && stream[l-11:l] == "@bookTicker" {
 		as.spotWsHandleBBO(data, ch)
-	} else if l > 13 && stream[l-13:l] == "@depth5@100ms" {
-		as.spotWsHandleOrderBook5(data, ch)
 	} else if l > 11 && stream[l-11:l] == "@miniTicker" {
 		as.spotWsHandleTicker(data, ch)
 	} else if l > 9 && stream[l-9:l] == "@aggTrade" {
@@ -261,30 +245,6 @@ func (as *Aster) spotWsHandleBBO(data []byte, ch chan<- any) {
 	bbo.AskPrice = askPrice
 	bbo.AskQty = askQty
 	ch <- bbo
-}
-func (as *Aster) spotWsHandleOrderBook5(data []byte, ch chan<- any) {
-	depth := asSpotWsPublicOrderBookPool.Get().(*AsterSpotOrderBook)
-	defer asSpotWsPublicOrderBookPool.Put(depth)
-	depth.reset()
-	if err := easyjson.Unmarshal(data, depth); err != nil {
-		return
-	}
-	if len(depth.Bids) == 0 || len(depth.Asks) == 0 {
-		return
-	}
-	obd := wsPublicOrderBook5Pool.Get().(*OrderBookDepth)
-	obd.Symbol = depth.Symbol
-	obd.Level = len(depth.Bids)
-	obd.Time = depth.Time
-	obd.Bids = obd.Bids[:0]
-	obd.Asks = obd.Asks[:0]
-	for _, v := range depth.Bids {
-		obd.Bids = append(obd.Bids, Ticker{Price: v[0], Quantity: v[1]})
-	}
-	for _, v := range depth.Asks {
-		obd.Asks = append(obd.Asks, Ticker{Price: v[0], Quantity: v[1]})
-	}
-	ch <- obd
 }
 func (as *Aster) spotWsHandleTicker(data []byte, ch chan<- any) {
 	tkRecv := AsterSpot24hTicker{}

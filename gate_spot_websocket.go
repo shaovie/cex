@@ -77,20 +77,13 @@ func (gt *Gate) spotWsPublicEvent(event string, channels []string) {
 		return
 	}
 	now := time.Now().Unix()
-	var orderBookPayloads [][]string
 	var bboSymbols, depthStreams, tickerSymbols []string
 	for _, c := range channels {
 		arr := strings.Split(c, "@")
 		if len(arr) < 2 || arr[1] == "" {
 			continue
 		}
-		if arr[0] == "orderbook5" {
-			for _, sym := range strings.Split(arr[1], ",") {
-				if symbol := gt.getSpotSymbol(sym); symbol != "" {
-					orderBookPayloads = append(orderBookPayloads, []string{symbol, "5", "100ms"})
-				}
-			}
-		} else if arr[0] == "bbo" {
+		if arr[0] == "bbo" {
 			bboSymbols = append(bboSymbols, gt.parseSymbols(arr[1])...)
 		} else if arr[0] == "depth" || strings.HasPrefix(arr[0], "depth.") {
 			for _, symbol := range gt.parseSymbols(arr[1]) {
@@ -100,9 +93,6 @@ func (gt *Gate) spotWsPublicEvent(event string, channels []string) {
 		} else if arr[0] == "ticker" {
 			tickerSymbols = append(tickerSymbols, gt.parseSymbols(arr[1])...)
 		}
-	}
-	for _, payload := range orderBookPayloads {
-		gt.spotWsPublicWrite(now, event, "spot.order_book", payload)
 	}
 	gt.spotWsPublicWrite(now, event, "spot.book_ticker", bboSymbols)
 	gt.spotWsPublicWrite(now, event, "spot.obu", depthStreams)
@@ -125,9 +115,6 @@ func (gt *Gate) spotWsPublicWrite(now int64, event, channel string, payload []st
 }
 func (gt *Gate) SpotWsPublicTickerPoolPut(v any) {
 	wsPublicTickerPool.Put(v)
-}
-func (gt *Gate) SpotWsPublicOrderBook5PoolPut(v any) {
-	wsPublicOrderBook5Pool.Put(v)
 }
 func (gt *Gate) SpotWsPublicDepthPoolPut(v any) {
 	wsPublicDepthPool.Put(v)
@@ -182,10 +169,6 @@ func (gt *Gate) SpotWsPublicLoop(ch chan<- any) {
 			if msg.Event == "update" {
 				gt.spotWsHandleBBO(msg.Data, ch)
 			}
-		} else if msg.Channel == "spot.order_book" {
-			if msg.Event == "update" {
-				gt.spotWsHandleOrderBook(msg.Data, ch)
-			}
 		} else if msg.Channel == "spot.obu" {
 			if msg.Event == "update" {
 				gt.spotWsHandleDepth(msg.Data, ch)
@@ -217,33 +200,6 @@ func (gt *Gate) SpotWsPublicClose() {
 	}
 	gt.spotWsPublicClosed = true
 	gt.spotWsPublicConn.Close()
-}
-func (gt *Gate) spotWsHandleOrderBook(data []byte, ch chan<- any) {
-	depth := gt.spotWsPublicOrderBookInnerPool.Get().(*GateSpotOrderBook)
-	defer gt.spotWsPublicOrderBookInnerPool.Put(depth)
-	depth.Bids = depth.Bids[:0]
-	depth.Asks = depth.Asks[:0]
-	if err := easyjson.Unmarshal(data, depth); err == nil {
-		if len(depth.Bids) != len(depth.Asks) {
-			ilog.Error(gt.Name() + " spot.ws.public " + depth.Symbol + " orderbook exception")
-			return
-		}
-		obd := wsPublicOrderBook5Pool.Get().(*OrderBookDepth)
-		obd.Symbol = gt.convSymbol(gt.spotWsPublicSymbolMap, depth.Symbol)
-		obd.Level = len(depth.Bids)
-		obd.Time = depth.Time
-		obd.Bids = obd.Bids[:0]
-		obd.Asks = obd.Asks[:0]
-		for i, v := range depth.Bids {
-			bTk := Ticker{Price: v[0], Quantity: v[1]}
-			obd.Bids = append(obd.Bids, bTk)
-
-			v2 := depth.Asks[i]
-			aTk := Ticker{Price: v2[0], Quantity: v2[1]}
-			obd.Asks = append(obd.Asks, aTk)
-		}
-		ch <- obd
-	}
 }
 func (gt *Gate) spotWsHandleDepth(data []byte, ch chan<- any) {
 	depth := GateSpotDepth{}

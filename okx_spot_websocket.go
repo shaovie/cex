@@ -68,18 +68,7 @@ func (ok *Okx) SpotWsPublicSubscribe(channels []string) {
 	req.Args = make([]*Arg, 0, 2)
 	for _, c := range channels {
 		arr := strings.Split(c, "@")
-		if arr[0] == "orderbook5" {
-			if len(arr) < 2 || len(arr[1]) == 0 {
-				continue
-			}
-			symbolArr := strings.SplitSeq(arr[1], ",")
-			for sym := range symbolArr {
-				if symbolS := ok.getSpotSymbol(sym); symbolS != "" {
-					arg := Arg{Channel: "books5", InstId: symbolS}
-					req.Args = append(req.Args, &arg)
-				}
-			}
-		} else if arr[0] == "bbo" {
+		if arr[0] == "bbo" {
 			if len(arr) < 2 || len(arr[1]) == 0 {
 				continue
 			}
@@ -125,18 +114,7 @@ func (ok *Okx) SpotWsPublicUnsubscribe(channels []string) {
 	req.Args = make([]*Arg, 0, 2)
 	for _, c := range channels {
 		arr := strings.Split(c, "@")
-		if arr[0] == "orderbook5" {
-			if len(arr) < 2 || len(arr[1]) == 0 {
-				continue
-			}
-			symbolArr := strings.SplitSeq(arr[1], ",")
-			for sym := range symbolArr {
-				if symbolS := ok.getSpotSymbol(sym); symbolS != "" {
-					arg := Arg{Channel: "books5", InstId: symbolS}
-					req.Args = append(req.Args, &arg)
-				}
-			}
-		} else if arr[0] == "bbo" {
+		if arr[0] == "bbo" {
 			if len(arr) < 2 || len(arr[1]) == 0 {
 				continue
 			}
@@ -168,9 +146,6 @@ func (ok *Okx) SpotWsPublicUnsubscribe(channels []string) {
 }
 func (ok *Okx) SpotWsPublicTickerPoolPut(v any) {
 	wsPublicTickerPool.Put(v)
-}
-func (ok *Okx) SpotWsPublicOrderBook5PoolPut(v any) {
-	wsPublicOrderBook5Pool.Put(v)
 }
 func (ok *Okx) SpotWsPublicBBOPoolPut(v any) {
 	wsPublicBBOPool.Put(v)
@@ -227,9 +202,7 @@ func (ok *Okx) SpotWsPublicLoop(ch chan<- any) {
 			goto END
 		}
 		if len(msg.Event) == 0 {
-			if msg.Arg.Channel == "books5" {
-				ok.spotWsHandleOrderBook5(msg.Arg.Symbol, msg.Data, ch)
-			} else if msg.Arg.Channel == "bbo-tbt" {
+			if msg.Arg.Channel == "bbo-tbt" {
 				ok.spotWsHandleBBO(msg.Arg.Symbol, msg.Data, ch)
 			} else if msg.Arg.Channel == "tickers" {
 				ok.spotWsHandle24hTickers(msg.Data, ch)
@@ -264,38 +237,6 @@ func (ok *Okx) SpotWsPublicClose() {
 	ok.spotWsPublicClosed = true
 	ok.spotWsPublicConn.Close()
 }
-func (ok *Okx) spotWsHandleOrderBook5(symbol string, data []byte, ch chan<- any) {
-	before, after, ok0 := strings.Cut(symbol, "-")
-	if !ok0 {
-		return
-	}
-	sym := before + after
-	var orderBookList []OkxOrderBook
-	if err := json.Unmarshal(data, &orderBookList); err == nil && len(orderBookList) > 0 {
-		for _, depth := range orderBookList {
-			if len(depth.Bids) != len(depth.Asks) {
-				ilog.Error(ok.Name() + " spot.ws.public " + symbol + " exception")
-				continue
-			}
-			obd := wsPublicOrderBook5Pool.Get().(*OrderBookDepth)
-			obd.Symbol = sym
-			obd.Level = len(depth.Bids)
-			obd.Time, _ = strconv.ParseInt(depth.Time, 10, 64)
-			obd.Bids = obd.Bids[:0]
-			obd.Asks = obd.Asks[:0]
-			for i, v := range depth.Bids {
-				bTk := Ticker{Price: v[0], Quantity: v[1]}
-				obd.Bids = append(obd.Bids, bTk)
-
-				v2 := depth.Asks[i]
-				aTk := Ticker{Price: v2[0], Quantity: v2[1]}
-				obd.Asks = append(obd.Asks, aTk)
-			}
-			ch <- obd
-		}
-	}
-}
-
 // OkxBBO 只用于bbo频道: 价格/数量先按string解析, 过截流后再转decimal
 type OkxBBO struct {
 	Time string      `json:"ts,omitempty"`

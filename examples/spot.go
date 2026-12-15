@@ -33,19 +33,18 @@ func spotPubWs(cexObj cex.Exchanger) {
 	ilog.Rinfo("test load exchange rule: %v", len(arr) > 0)
 	allSymbols := strings.Join(arr, ",")
 	//cexObj.SpotWsPublicSubscribe([]string{"ticker@" + allSymbols,
-	//"orderbook5@ETHUSDT,BTCUSDT", "orderbook5@SOLUSDT", "bbo@BTCUSDT", "trades@BTCUSDT"})
+	//"depth.20@ETHUSDT,BTCUSDT", "depth.20@SOLUSDT", "bbo@BTCUSDT", "trades@BTCUSDT"})
 	_ = allSymbols
 	cexObj.SpotWsPublicSubscribe([]string{"bbo@DNAUSDT,BTCUSDT,XMRUSDT"})
 	go cexObj.SpotWsPublicLoop(ch)
 	go func() {
 		time.Sleep(30 * time.Second)
-		cexObj.SpotWsPublicUnsubscribe([]string{"orderbook5@BTCUSDT", "bbo@BTCUSDT"})
-		ilog.Rinfo("spot pub ws unsubscribe orderbook5@BTCUSDT bbo@BTCUSDT")
+		cexObj.SpotWsPublicUnsubscribe([]string{"bbo@BTCUSDT"})
+		ilog.Rinfo("spot pub ws unsubscribe bbo@BTCUSDT")
 	}()
 	ticker := time.NewTicker(time.Duration(99) * time.Millisecond)
 	defer ticker.Stop()
 	bboN := 0
-	orderBookN := 0
 	tickerN := 0
 	for {
 		select {
@@ -55,13 +54,6 @@ func spotPubWs(cexObj cex.Exchanger) {
 				return
 			}
 			switch val := v.(type) {
-			case *cex.OrderBookDepth:
-				if (orderBookN % 10) == 0 {
-					ilog.Rinfo("#%d, %s orderbook5 bids-1:%v ask-1:%v",
-						orderBookN, val.Symbol, val.Bids[0], val.Asks[0])
-				}
-				orderBookN += 1
-				cexObj.SpotWsPublicOrderBook5PoolPut(val)
 			case *cex.BestBidAsk:
 				if (bboN % 1) == 0 {
 					ilog.Rinfo("#%d, %s bbo bids:%s,%s ask:%s,%s",
@@ -121,8 +113,8 @@ func testPubWs(cexObj cex.Exchanger) {
 	go spotPubWs(cexObj)
 	go func() {
 		time.Sleep(50 * time.Second)
-		cexObj.SpotWsPublicUnsubscribe([]string{"orderbook5@ETHUSDT,SOLUSDT"})
-		ilog.Rinfo("spot pub ws unsubscribe orderbook5@ETHUSDT,SOLUSDT")
+		cexObj.SpotWsPublicUnsubscribe([]string{"bbo@BTCUSDT"})
+		ilog.Rinfo("spot pub ws unsubscribe bbo@BTCUSDT")
 		time.Sleep(1 * time.Second)
 		cexObj.SpotWsPublicUnsubscribe([]string{"ticker@BTCUSDT"})
 		ilog.Rinfo("spot pub ws unsubscribe ticker@BTCUSDT")

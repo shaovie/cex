@@ -33,21 +33,6 @@ type AsterSpotBookTicker struct {
 	Time     int64  `json:"E,omitempty"` // msec
 }
 
-// AsterSpotOrderBook 有限档位 <symbol>@depth5
-type AsterSpotOrderBook struct {
-	Symbol string               `json:"s,omitempty"`
-	Time   int64                `json:"E,omitempty"` // msec
-	Bids   [][2]decimal.Decimal `json:"b,omitempty"`
-	Asks   [][2]decimal.Decimal `json:"a,omitempty"`
-}
-
-func (v *AsterSpotOrderBook) reset() {
-	v.Symbol = ""
-	v.Time = 0
-	v.Bids = v.Bids[:0]
-	v.Asks = v.Asks[:0]
-}
-
 // AsterSpot24hTicker <symbol>@miniTicker
 type AsterSpot24hTicker struct {
 	Symbol      string          `json:"s,omitempty"`
@@ -137,21 +122,6 @@ type AsterFuturesBBO struct {
 	AskPrice string `json:"a"`
 	AskQty   string `json:"A"`
 	Time     int64  `json:"E,omitempty"` // msec
-}
-
-// AsterFuturesOrderBook 合约有限档位 <symbol>@depth5@100ms
-type AsterFuturesOrderBook struct {
-	Symbol string               `json:"s,omitempty"`
-	Time   int64                `json:"E,omitempty"` // msec
-	Bids   [][2]decimal.Decimal `json:"b,omitempty"`
-	Asks   [][2]decimal.Decimal `json:"a,omitempty"`
-}
-
-func (v *AsterFuturesOrderBook) reset() {
-	v.Symbol = ""
-	v.Time = 0
-	v.Bids = v.Bids[:0]
-	v.Asks = v.Asks[:0]
 }
 
 // AsterFutures24hTicker 合约 <symbol>@miniTicker

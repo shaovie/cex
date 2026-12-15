@@ -90,14 +90,6 @@ func (v *BitgetWsMsg) reset() {
 	v.Ts = 0
 }
 
-// BitgetWsOrderBook 盘口推送(books1/books5), a为卖盘, b为买盘
-type BitgetWsOrderBook struct {
-	Asks [][2]decimal.Decimal `json:"a,omitempty"`
-	Bids [][2]decimal.Decimal `json:"b,omitempty"`
-	Ts   string               `json:"ts,omitempty"`
-	Seq  int64                `json:"seq,omitempty"`
-}
-
 // BitgetWsTrade 成交推送
 type BitgetWsTrade struct {
 	Price decimal.Decimal `json:"p"`

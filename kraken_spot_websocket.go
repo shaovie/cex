@@ -10,7 +10,6 @@ import (
 	"sync"
 	"time"
 
-	"github.com/emirpasic/gods/v2/maps/treemap"
 	"github.com/gorilla/websocket"
 	"github.com/mailru/easyjson"
 	"github.com/shaovie/gutils/ilog"
@@ -18,9 +17,8 @@ import (
 )
 
 var (
-	kkWsMsgPool                      sync.Pool
-	kkSpotWsPublicBBOInnerPool       sync.Pool
-	kkSpotWsPublicOrderBookInnerPool sync.Pool
+	kkWsMsgPool                sync.Pool
+	kkSpotWsPublicBBOInnerPool sync.Pool
 )
 
 func init() {
@@ -32,11 +30,6 @@ func init() {
 	kkSpotWsPublicBBOInnerPool = sync.Pool{
 		New: func() any {
 			return make([]KrakenSpotTicker, 0, 4)
-		},
-	}
-	kkSpotWsPublicOrderBookInnerPool = sync.Pool{
-		New: func() any {
-			return make([]KrakenSpotOrderBook, 0, 4)
 		},
 	}
 }
@@ -63,23 +56,10 @@ func (kk *Kraken) SpotWsPublicSubscribe(channels []string) {
 	if len(channels) == 0 {
 		return
 	}
-	ob5Symbols := make([]string, 0, 4)
 	bboSymbols := make([]string, 0, 4)
 	for _, c := range channels {
 		arr := strings.Split(c, "@")
-		if arr[0] == "orderbook5" {
-			var symbolArr []string
-			if len(arr) > 1 && len(arr[1]) > 0 {
-				symbolArr = strings.Split(arr[1], ",")
-			} else {
-				continue
-			}
-			for _, v := range symbolArr {
-				if sym := kk.getSpotWssSymbol(v); sym != "" {
-					ob5Symbols = append(ob5Symbols, sym)
-				}
-			}
-		} else if arr[0] == "bbo" { // 用ticker实现
+		if arr[0] == "bbo" { // 用ticker实现
 			var symbolArr []string
 			if len(arr) > 1 && len(arr[1]) > 0 {
 				symbolArr = strings.Split(arr[1], ",")
@@ -93,14 +73,6 @@ func (kk *Kraken) SpotWsPublicSubscribe(channels []string) {
 			}
 		} else if arr[0] == "trades" {
 		}
-	}
-	if len(ob5Symbols) > 0 {
-		jv, _ := json.Marshal(ob5Symbols)
-		req := fmt.Sprintf(`{"method":"subscribe","params":{"channel":"book","depth":10,"symbol":%s}}`,
-			string(jv))
-		kk.spotWsPublicConnMtx.Lock()
-		kk.spotWsPublicConn.WriteMessage(websocket.TextMessage, []byte(req))
-		kk.spotWsPublicConnMtx.Unlock()
 	}
 	if len(bboSymbols) > 0 {
 		jv, _ := json.Marshal(bboSymbols)
@@ -115,23 +87,10 @@ func (kk *Kraken) SpotWsPublicUnsubscribe(channels []string) {
 	if len(channels) == 0 {
 		return
 	}
-	ob5Symbols := make([]string, 0, 4)
 	bboSymbols := make([]string, 0, 4)
 	for _, c := range channels {
 		arr := strings.Split(c, "@")
-		if arr[0] == "orderbook5" {
-			var symbolArr []string
-			if len(arr) > 1 && len(arr[1]) > 0 {
-				symbolArr = strings.Split(arr[1], ",")
-			} else {
-				continue
-			}
-			for _, v := range symbolArr {
-				if sym := kk.getSpotWssSymbol(v); sym != "" {
-					ob5Symbols = append(ob5Symbols, sym)
-				}
-			}
-		} else if arr[0] == "bbo" {
+		if arr[0] == "bbo" {
 			var symbolArr []string
 			if len(arr) > 1 && len(arr[1]) > 0 {
 				symbolArr = strings.Split(arr[1], ",")
@@ -146,14 +105,6 @@ func (kk *Kraken) SpotWsPublicUnsubscribe(channels []string) {
 		} else if arr[0] == "trades" {
 		}
 	}
-	if len(ob5Symbols) > 0 {
-		jv, _ := json.Marshal(ob5Symbols)
-		req := fmt.Sprintf(`{"method":"unsubscribe","params":{"channel":"book","depth":10,"symbol":%s}}`,
-			string(jv))
-		kk.spotWsPublicConnMtx.Lock()
-		kk.spotWsPublicConn.WriteMessage(websocket.TextMessage, []byte(req))
-		kk.spotWsPublicConnMtx.Unlock()
-	}
 	if len(bboSymbols) > 0 {
 		jv, _ := json.Marshal(bboSymbols)
 		req := fmt.Sprintf(`{"method":"unsubscribe","params":{"channel":"ticker","event_trigger":"bbo","symbol":%s}}`,
@@ -165,9 +116,6 @@ func (kk *Kraken) SpotWsPublicUnsubscribe(channels []string) {
 }
 func (kk *Kraken) SpotWsPublicTickerPoolPut(v any) {
 	wsPublicTickerPool.Put(v)
-}
-func (kk *Kraken) SpotWsPublicOrderBook5PoolPut(v any) {
-	wsPublicOrderBook5Pool.Put(v)
 }
 func (kk *Kraken) SpotWsPublicBBOPoolPut(v any) {
 	wsPublicBBOPool.Put(v)
@@ -218,17 +166,7 @@ func (kk *Kraken) SpotWsPublicLoop(ch chan<- any) {
 			goto END
 		}
 
-		if msg.Channel == "book" {
-			if msg.Type == "snapshot" {
-				if symbol, ok := kk.spotWsHandleOrderBookSnap(msg.Data); ok {
-					kk.spotWsHandleOrderBook1(symbol, ch)
-				}
-			} else if msg.Type == "update" {
-				if symbol, ok := kk.spotWsHandleOrderBookUpdate(msg.Data); ok {
-					kk.spotWsHandleOrderBook1(symbol, ch)
-				}
-			}
-		} else if msg.Channel == "ticker" {
+		if msg.Channel == "ticker" {
 			kk.spotWsHandleBBO(msg.Data, ch) // snap or update are same
 		} else if msg.Channel == "heartbeat" || msg.Channel == "status" {
 		} else if msg.Method == "pong" {
@@ -255,133 +193,6 @@ func (kk *Kraken) SpotWsPublicClose() {
 	}
 	kk.spotWsPublicClosed = true
 	kk.spotWsPublicConn.Close()
-}
-
-type KrakenSpotOrderBook struct {
-	Symbol string `json:"symbol"`
-	Bids   []struct {
-		Price decimal.Decimal `json:"price"`
-		Qty   decimal.Decimal `json:"qty"`
-	} `json:"bids"`
-	Asks []struct {
-		Price decimal.Decimal `json:"price"`
-		Qty   decimal.Decimal `json:"qty"`
-	} `json:"asks"`
-	Checksum int64 `json:"checksum"`
-}
-
-func (kk *Kraken) spotWsHandleOrderBookSnap(data []byte) (string, bool) {
-	obs := kkSpotWsPublicOrderBookInnerPool.Get().([]KrakenSpotOrderBook)
-	defer func() {
-		kkSpotWsPublicOrderBookInnerPool.Put(obs)
-	}()
-	for i := range obs {
-		obs[i].Symbol = ""
-		obs[i].Checksum = 0
-		obs[i].Bids = obs[i].Bids[:0]
-		obs[i].Asks = obs[i].Asks[:0]
-	}
-	obs = obs[:0]
-	if err := json.Unmarshal(data, &obs); err == nil && len(obs) > 0 {
-		for i := range obs {
-			symbol := kk.convSymbol(kk.spotWsPublicSymbolMap, obs[i].Symbol)
-			if symbol == "" { // 格式不符
-				continue
-			}
-			kk.spotWsOrderBookSeqId[symbol] = obs[i].Checksum
-			bids := treemap.NewWith[decimal.Decimal, decimal.Decimal](func(a, b decimal.Decimal) int {
-				return b.Compare(a) // desc
-			})
-			asks := treemap.NewWith[decimal.Decimal, decimal.Decimal](func(a, b decimal.Decimal) int {
-				return a.Compare(b) // asc
-			})
-			for _, item := range obs[i].Bids {
-				if item.Qty.IsPositive() {
-					bids.Put(item.Price, item.Qty)
-				}
-			}
-			kk.spotWsOrderBookBids[symbol] = bids
-			for _, item := range obs[i].Asks {
-				if item.Qty.IsPositive() {
-					asks.Put(item.Price, item.Qty)
-				}
-			}
-			kk.spotWsOrderBookAsks[symbol] = asks
-			return symbol, true
-		}
-	}
-	return "", false
-}
-func (kk *Kraken) spotWsHandleOrderBookUpdate(data []byte) (string, bool) {
-	obs := kkSpotWsPublicOrderBookInnerPool.Get().([]KrakenSpotOrderBook)
-	defer func() {
-		kkSpotWsPublicOrderBookInnerPool.Put(obs)
-	}()
-	obs = obs[:0]
-	if err := json.Unmarshal(data, &obs); err == nil && len(obs) > 0 {
-		for i := range obs {
-			symbol := kk.convSymbol(kk.spotWsPublicSymbolMap, obs[i].Symbol)
-			if symbol == "" { // 格式不符
-				continue
-			}
-			bids := kk.spotWsOrderBookBids[symbol]
-			asks := kk.spotWsOrderBookAsks[symbol]
-			if bids == nil || asks == nil {
-				return "", false
-			}
-			for _, item := range obs[i].Bids {
-				if item.Qty.IsZero() {
-					bids.Remove(item.Price)
-				} else {
-					bids.Put(item.Price, item.Qty)
-				}
-			}
-			kk.spotWsOrderBookBids[symbol] = bids
-			for _, item := range obs[i].Asks {
-				if item.Qty.IsZero() {
-					asks.Remove(item.Price)
-				} else {
-					asks.Put(item.Price, item.Qty)
-				}
-			}
-			kk.spotWsOrderBookAsks[symbol] = asks
-			return symbol, true
-		}
-	}
-	return "", false
-}
-
-// 旧代码，本来是用它实现BBO，没用了
-func (kk *Kraken) spotWsHandleOrderBook1(symbol string, ch chan<- any) {
-	bids := kk.spotWsOrderBookBids[symbol]
-	asks := kk.spotWsOrderBookAsks[symbol]
-	if bids.Size() < 1 || asks.Size() < 1 {
-		return
-	}
-	obd := BestBidAsk{}
-	it := bids.Iterator()
-	for range 1 {
-		it.Next()
-		obd.BidPrice = it.Key()
-		obd.BidQty = it.Value()
-	}
-	it = asks.Iterator()
-	for range 1 {
-		it.Next()
-		obd.AskPrice = it.Key()
-		obd.AskQty = it.Value()
-	}
-	if kk.spotWsOrderBookBid1Ask1Cache.BidPrice.Equal(obd.BidPrice) &&
-		kk.spotWsOrderBookBid1Ask1Cache.BidQty.Equal(obd.BidQty) &&
-		kk.spotWsOrderBookBid1Ask1Cache.AskPrice.Equal(obd.AskPrice) &&
-		kk.spotWsOrderBookBid1Ask1Cache.AskQty.Equal(obd.AskQty) {
-		return
-	}
-	one := wsPublicBBOPool.Get().(*BestBidAsk)
-	kk.spotWsOrderBookBid1Ask1Cache = obd
-	*one = obd
-	one.Symbol = symbol
-	ch <- one // 这个SB交易所返回的价格和数量精度跟交易规则里边不一致，使用的时候小心
 }
 
 type KrakenSpotTicker struct {

@@ -165,309 +165,7 @@ func easyjsonBb14c8deEncode(out *jwriter.Writer, in struct {
 	}
 	out.RawByte('}')
 }
-func easyjsonBb14c8deDecodeGithubComShaovieCex1(in *jlexer.Lexer, out *OkxOrderBooks) {
-	isTopLevel := in.IsStart()
-	if in.IsNull() {
-		if isTopLevel {
-			in.Consumed()
-		}
-		in.Skip()
-		return
-	}
-	in.Delim('{')
-	for !in.IsDelim('}') {
-		key := in.UnsafeFieldName(false)
-		in.WantColon()
-		switch key {
-		case "data":
-			if in.IsNull() {
-				in.Skip()
-				out.Data = nil
-			} else {
-				in.Delim('[')
-				if out.Data == nil {
-					if !in.IsDelim(']') {
-						out.Data = make([]OkxOrderBook, 0, 1)
-					} else {
-						out.Data = []OkxOrderBook{}
-					}
-				} else {
-					out.Data = (out.Data)[:0]
-				}
-				for !in.IsDelim(']') {
-					var v1 OkxOrderBook
-					if in.IsNull() {
-						in.Skip()
-					} else {
-						(v1).UnmarshalEasyJSON(in)
-					}
-					out.Data = append(out.Data, v1)
-					in.WantComma()
-				}
-				in.Delim(']')
-			}
-		default:
-			in.SkipRecursive()
-		}
-		in.WantComma()
-	}
-	in.Delim('}')
-	if isTopLevel {
-		in.Consumed()
-	}
-}
-func easyjsonBb14c8deEncodeGithubComShaovieCex1(out *jwriter.Writer, in OkxOrderBooks) {
-	out.RawByte('{')
-	first := true
-	_ = first
-	if len(in.Data) != 0 {
-		const prefix string = ",\"data\":"
-		first = false
-		out.RawString(prefix[1:])
-		{
-			out.RawByte('[')
-			for v2, v3 := range in.Data {
-				if v2 > 0 {
-					out.RawByte(',')
-				}
-				(v3).MarshalEasyJSON(out)
-			}
-			out.RawByte(']')
-		}
-	}
-	out.RawByte('}')
-}
-
-// MarshalJSON supports json.Marshaler interface
-func (v OkxOrderBooks) MarshalJSON() ([]byte, error) {
-	w := jwriter.Writer{}
-	easyjsonBb14c8deEncodeGithubComShaovieCex1(&w, v)
-	return w.Buffer.BuildBytes(), w.Error
-}
-
-// MarshalEasyJSON supports easyjson.Marshaler interface
-func (v OkxOrderBooks) MarshalEasyJSON(w *jwriter.Writer) {
-	easyjsonBb14c8deEncodeGithubComShaovieCex1(w, v)
-}
-
-// UnmarshalJSON supports json.Unmarshaler interface
-func (v *OkxOrderBooks) UnmarshalJSON(data []byte) error {
-	r := jlexer.Lexer{Data: data}
-	easyjsonBb14c8deDecodeGithubComShaovieCex1(&r, v)
-	return r.Error()
-}
-
-// UnmarshalEasyJSON supports easyjson.Unmarshaler interface
-func (v *OkxOrderBooks) UnmarshalEasyJSON(l *jlexer.Lexer) {
-	easyjsonBb14c8deDecodeGithubComShaovieCex1(l, v)
-}
-func easyjsonBb14c8deDecodeGithubComShaovieCex2(in *jlexer.Lexer, out *OkxOrderBook) {
-	isTopLevel := in.IsStart()
-	if in.IsNull() {
-		if isTopLevel {
-			in.Consumed()
-		}
-		in.Skip()
-		return
-	}
-	in.Delim('{')
-	for !in.IsDelim('}') {
-		key := in.UnsafeFieldName(false)
-		in.WantColon()
-		switch key {
-		case "ts":
-			if in.IsNull() {
-				in.Skip()
-			} else {
-				out.Time = string(in.String())
-			}
-		case "bids":
-			if in.IsNull() {
-				in.Skip()
-				out.Bids = nil
-			} else {
-				in.Delim('[')
-				if out.Bids == nil {
-					if !in.IsDelim(']') {
-						out.Bids = make([][2]decimal.Decimal, 0, 2)
-					} else {
-						out.Bids = [][2]decimal.Decimal{}
-					}
-				} else {
-					out.Bids = (out.Bids)[:0]
-				}
-				for !in.IsDelim(']') {
-					var v4 [2]decimal.Decimal
-					if in.IsNull() {
-						in.Skip()
-					} else {
-						in.Delim('[')
-						v5 := 0
-						for !in.IsDelim(']') {
-							if v5 < 2 {
-								if in.IsNull() {
-									in.Skip()
-								} else {
-									if data := in.Raw(); in.Ok() {
-										in.AddError(((v4)[v5]).UnmarshalJSON(data))
-									}
-								}
-								v5++
-							} else {
-								in.SkipRecursive()
-							}
-							in.WantComma()
-						}
-						in.Delim(']')
-					}
-					out.Bids = append(out.Bids, v4)
-					in.WantComma()
-				}
-				in.Delim(']')
-			}
-		case "asks":
-			if in.IsNull() {
-				in.Skip()
-				out.Asks = nil
-			} else {
-				in.Delim('[')
-				if out.Asks == nil {
-					if !in.IsDelim(']') {
-						out.Asks = make([][2]decimal.Decimal, 0, 2)
-					} else {
-						out.Asks = [][2]decimal.Decimal{}
-					}
-				} else {
-					out.Asks = (out.Asks)[:0]
-				}
-				for !in.IsDelim(']') {
-					var v6 [2]decimal.Decimal
-					if in.IsNull() {
-						in.Skip()
-					} else {
-						in.Delim('[')
-						v7 := 0
-						for !in.IsDelim(']') {
-							if v7 < 2 {
-								if in.IsNull() {
-									in.Skip()
-								} else {
-									if data := in.Raw(); in.Ok() {
-										in.AddError(((v6)[v7]).UnmarshalJSON(data))
-									}
-								}
-								v7++
-							} else {
-								in.SkipRecursive()
-							}
-							in.WantComma()
-						}
-						in.Delim(']')
-					}
-					out.Asks = append(out.Asks, v6)
-					in.WantComma()
-				}
-				in.Delim(']')
-			}
-		default:
-			in.SkipRecursive()
-		}
-		in.WantComma()
-	}
-	in.Delim('}')
-	if isTopLevel {
-		in.Consumed()
-	}
-}
-func easyjsonBb14c8deEncodeGithubComShaovieCex2(out *jwriter.Writer, in OkxOrderBook) {
-	out.RawByte('{')
-	first := true
-	_ = first
-	if in.Time != "" {
-		const prefix string = ",\"ts\":"
-		first = false
-		out.RawString(prefix[1:])
-		out.String(string(in.Time))
-	}
-	if len(in.Bids) != 0 {
-		const prefix string = ",\"bids\":"
-		if first {
-			first = false
-			out.RawString(prefix[1:])
-		} else {
-			out.RawString(prefix)
-		}
-		{
-			out.RawByte('[')
-			for v8, v9 := range in.Bids {
-				if v8 > 0 {
-					out.RawByte(',')
-				}
-				out.RawByte('[')
-				for v10 := range v9 {
-					if v10 > 0 {
-						out.RawByte(',')
-					}
-					out.Raw(((v9)[v10]).MarshalJSON())
-				}
-				out.RawByte(']')
-			}
-			out.RawByte(']')
-		}
-	}
-	if len(in.Asks) != 0 {
-		const prefix string = ",\"asks\":"
-		if first {
-			first = false
-			out.RawString(prefix[1:])
-		} else {
-			out.RawString(prefix)
-		}
-		{
-			out.RawByte('[')
-			for v11, v12 := range in.Asks {
-				if v11 > 0 {
-					out.RawByte(',')
-				}
-				out.RawByte('[')
-				for v13 := range v12 {
-					if v13 > 0 {
-						out.RawByte(',')
-					}
-					out.Raw(((v12)[v13]).MarshalJSON())
-				}
-				out.RawByte(']')
-			}
-			out.RawByte(']')
-		}
-	}
-	out.RawByte('}')
-}
-
-// MarshalJSON supports json.Marshaler interface
-func (v OkxOrderBook) MarshalJSON() ([]byte, error) {
-	w := jwriter.Writer{}
-	easyjsonBb14c8deEncodeGithubComShaovieCex2(&w, v)
-	return w.Buffer.BuildBytes(), w.Error
-}
-
-// MarshalEasyJSON supports easyjson.Marshaler interface
-func (v OkxOrderBook) MarshalEasyJSON(w *jwriter.Writer) {
-	easyjsonBb14c8deEncodeGithubComShaovieCex2(w, v)
-}
-
-// UnmarshalJSON supports json.Unmarshaler interface
-func (v *OkxOrderBook) UnmarshalJSON(data []byte) error {
-	r := jlexer.Lexer{Data: data}
-	easyjsonBb14c8deDecodeGithubComShaovieCex2(&r, v)
-	return r.Error()
-}
-
-// UnmarshalEasyJSON supports easyjson.Unmarshaler interface
-func (v *OkxOrderBook) UnmarshalEasyJSON(l *jlexer.Lexer) {
-	easyjsonBb14c8deDecodeGithubComShaovieCex2(l, v)
-}
-func easyjsonBb14c8deDecodeGithubComShaovieCex3(in *jlexer.Lexer, out *OkxKLine) {
+func easyjsonBb14c8deDecodeGithubComShaovieCex1(in *jlexer.Lexer, out *OkxKLine) {
 	isTopLevel := in.IsStart()
 	if in.IsNull() {
 		if isTopLevel {
@@ -509,20 +207,20 @@ func easyjsonBb14c8deDecodeGithubComShaovieCex3(in *jlexer.Lexer, out *OkxKLine)
 					out.Data = (out.Data)[:0]
 				}
 				for !in.IsDelim(']') {
-					var v14 [9]string
+					var v1 [9]string
 					if in.IsNull() {
 						in.Skip()
 					} else {
 						in.Delim('[')
-						v15 := 0
+						v2 := 0
 						for !in.IsDelim(']') {
-							if v15 < 9 {
+							if v2 < 9 {
 								if in.IsNull() {
 									in.Skip()
 								} else {
-									(v14)[v15] = string(in.String())
+									(v1)[v2] = string(in.String())
 								}
-								v15++
+								v2++
 							} else {
 								in.SkipRecursive()
 							}
@@ -530,7 +228,7 @@ func easyjsonBb14c8deDecodeGithubComShaovieCex3(in *jlexer.Lexer, out *OkxKLine)
 						}
 						in.Delim(']')
 					}
-					out.Data = append(out.Data, v14)
+					out.Data = append(out.Data, v1)
 					in.WantComma()
 				}
 				in.Delim(']')
@@ -545,7 +243,7 @@ func easyjsonBb14c8deDecodeGithubComShaovieCex3(in *jlexer.Lexer, out *OkxKLine)
 		in.Consumed()
 	}
 }
-func easyjsonBb14c8deEncodeGithubComShaovieCex3(out *jwriter.Writer, in OkxKLine) {
+func easyjsonBb14c8deEncodeGithubComShaovieCex1(out *jwriter.Writer, in OkxKLine) {
 	out.RawByte('{')
 	first := true
 	_ = first
@@ -575,16 +273,16 @@ func easyjsonBb14c8deEncodeGithubComShaovieCex3(out *jwriter.Writer, in OkxKLine
 		}
 		{
 			out.RawByte('[')
-			for v16, v17 := range in.Data {
-				if v16 > 0 {
+			for v3, v4 := range in.Data {
+				if v3 > 0 {
 					out.RawByte(',')
 				}
 				out.RawByte('[')
-				for v18 := range v17 {
-					if v18 > 0 {
+				for v5 := range v4 {
+					if v5 > 0 {
 						out.RawByte(',')
 					}
-					out.String(string((v17)[v18]))
+					out.String(string((v4)[v5]))
 				}
 				out.RawByte(']')
 			}
@@ -597,27 +295,27 @@ func easyjsonBb14c8deEncodeGithubComShaovieCex3(out *jwriter.Writer, in OkxKLine
 // MarshalJSON supports json.Marshaler interface
 func (v OkxKLine) MarshalJSON() ([]byte, error) {
 	w := jwriter.Writer{}
-	easyjsonBb14c8deEncodeGithubComShaovieCex3(&w, v)
+	easyjsonBb14c8deEncodeGithubComShaovieCex1(&w, v)
 	return w.Buffer.BuildBytes(), w.Error
 }
 
 // MarshalEasyJSON supports easyjson.Marshaler interface
 func (v OkxKLine) MarshalEasyJSON(w *jwriter.Writer) {
-	easyjsonBb14c8deEncodeGithubComShaovieCex3(w, v)
+	easyjsonBb14c8deEncodeGithubComShaovieCex1(w, v)
 }
 
 // UnmarshalJSON supports json.Unmarshaler interface
 func (v *OkxKLine) UnmarshalJSON(data []byte) error {
 	r := jlexer.Lexer{Data: data}
-	easyjsonBb14c8deDecodeGithubComShaovieCex3(&r, v)
+	easyjsonBb14c8deDecodeGithubComShaovieCex1(&r, v)
 	return r.Error()
 }
 
 // UnmarshalEasyJSON supports easyjson.Unmarshaler interface
 func (v *OkxKLine) UnmarshalEasyJSON(l *jlexer.Lexer) {
-	easyjsonBb14c8deDecodeGithubComShaovieCex3(l, v)
+	easyjsonBb14c8deDecodeGithubComShaovieCex1(l, v)
 }
-func easyjsonBb14c8deDecodeGithubComShaovieCex4(in *jlexer.Lexer, out *OkxFundingRates) {
+func easyjsonBb14c8deDecodeGithubComShaovieCex2(in *jlexer.Lexer, out *OkxFundingRates) {
 	isTopLevel := in.IsStart()
 	if in.IsNull() {
 		if isTopLevel {
@@ -669,14 +367,14 @@ func easyjsonBb14c8deDecodeGithubComShaovieCex4(in *jlexer.Lexer, out *OkxFundin
 					out.Data = (out.Data)[:0]
 				}
 				for !in.IsDelim(']') {
-					var v19 struct {
+					var v6 struct {
 						Symbol   string          `json:"instId"`
 						InstType string          `json:"instType"`
 						NextTime string          `json:"nextFundingTime,omitempty"`
 						Fr       decimal.Decimal `json:"fundingRate"`
 					}
-					easyjsonBb14c8deDecode1(in, &v19)
-					out.Data = append(out.Data, v19)
+					easyjsonBb14c8deDecode1(in, &v6)
+					out.Data = append(out.Data, v6)
 					in.WantComma()
 				}
 				in.Delim(']')
@@ -691,7 +389,7 @@ func easyjsonBb14c8deDecodeGithubComShaovieCex4(in *jlexer.Lexer, out *OkxFundin
 		in.Consumed()
 	}
 }
-func easyjsonBb14c8deEncodeGithubComShaovieCex4(out *jwriter.Writer, in OkxFundingRates) {
+func easyjsonBb14c8deEncodeGithubComShaovieCex2(out *jwriter.Writer, in OkxFundingRates) {
 	out.RawByte('{')
 	first := true
 	_ = first
@@ -721,11 +419,11 @@ func easyjsonBb14c8deEncodeGithubComShaovieCex4(out *jwriter.Writer, in OkxFundi
 		}
 		{
 			out.RawByte('[')
-			for v20, v21 := range in.Data {
-				if v20 > 0 {
+			for v7, v8 := range in.Data {
+				if v7 > 0 {
 					out.RawByte(',')
 				}
-				easyjsonBb14c8deEncode1(out, v21)
+				easyjsonBb14c8deEncode1(out, v8)
 			}
 			out.RawByte(']')
 		}
@@ -736,25 +434,25 @@ func easyjsonBb14c8deEncodeGithubComShaovieCex4(out *jwriter.Writer, in OkxFundi
 // MarshalJSON supports json.Marshaler interface
 func (v OkxFundingRates) MarshalJSON() ([]byte, error) {
 	w := jwriter.Writer{}
-	easyjsonBb14c8deEncodeGithubComShaovieCex4(&w, v)
+	easyjsonBb14c8deEncodeGithubComShaovieCex2(&w, v)
 	return w.Buffer.BuildBytes(), w.Error
 }
 
 // MarshalEasyJSON supports easyjson.Marshaler interface
 func (v OkxFundingRates) MarshalEasyJSON(w *jwriter.Writer) {
-	easyjsonBb14c8deEncodeGithubComShaovieCex4(w, v)
+	easyjsonBb14c8deEncodeGithubComShaovieCex2(w, v)
 }
 
 // UnmarshalJSON supports json.Unmarshaler interface
 func (v *OkxFundingRates) UnmarshalJSON(data []byte) error {
 	r := jlexer.Lexer{Data: data}
-	easyjsonBb14c8deDecodeGithubComShaovieCex4(&r, v)
+	easyjsonBb14c8deDecodeGithubComShaovieCex2(&r, v)
 	return r.Error()
 }
 
 // UnmarshalEasyJSON supports easyjson.Unmarshaler interface
 func (v *OkxFundingRates) UnmarshalEasyJSON(l *jlexer.Lexer) {
-	easyjsonBb14c8deDecodeGithubComShaovieCex4(l, v)
+	easyjsonBb14c8deDecodeGithubComShaovieCex2(l, v)
 }
 func easyjsonBb14c8deDecode1(in *jlexer.Lexer, out *struct {
 	Symbol   string          `json:"instId"`
@@ -842,7 +540,7 @@ func easyjsonBb14c8deEncode1(out *jwriter.Writer, in struct {
 	}
 	out.RawByte('}')
 }
-func easyjsonBb14c8deDecodeGithubComShaovieCex5(in *jlexer.Lexer, out *Okx24hTickers) {
+func easyjsonBb14c8deDecodeGithubComShaovieCex3(in *jlexer.Lexer, out *Okx24hTickers) {
 	isTopLevel := in.IsStart()
 	if in.IsNull() {
 		if isTopLevel {
@@ -884,13 +582,13 @@ func easyjsonBb14c8deDecodeGithubComShaovieCex5(in *jlexer.Lexer, out *Okx24hTic
 					out.Data = (out.Data)[:0]
 				}
 				for !in.IsDelim(']') {
-					var v22 Okx24hTicker
+					var v9 Okx24hTicker
 					if in.IsNull() {
 						in.Skip()
 					} else {
-						(v22).UnmarshalEasyJSON(in)
+						(v9).UnmarshalEasyJSON(in)
 					}
-					out.Data = append(out.Data, v22)
+					out.Data = append(out.Data, v9)
 					in.WantComma()
 				}
 				in.Delim(']')
@@ -905,7 +603,7 @@ func easyjsonBb14c8deDecodeGithubComShaovieCex5(in *jlexer.Lexer, out *Okx24hTic
 		in.Consumed()
 	}
 }
-func easyjsonBb14c8deEncodeGithubComShaovieCex5(out *jwriter.Writer, in Okx24hTickers) {
+func easyjsonBb14c8deEncodeGithubComShaovieCex3(out *jwriter.Writer, in Okx24hTickers) {
 	out.RawByte('{')
 	first := true
 	_ = first
@@ -935,11 +633,11 @@ func easyjsonBb14c8deEncodeGithubComShaovieCex5(out *jwriter.Writer, in Okx24hTi
 		}
 		{
 			out.RawByte('[')
-			for v23, v24 := range in.Data {
-				if v23 > 0 {
+			for v10, v11 := range in.Data {
+				if v10 > 0 {
 					out.RawByte(',')
 				}
-				(v24).MarshalEasyJSON(out)
+				(v11).MarshalEasyJSON(out)
 			}
 			out.RawByte(']')
 		}
@@ -950,27 +648,27 @@ func easyjsonBb14c8deEncodeGithubComShaovieCex5(out *jwriter.Writer, in Okx24hTi
 // MarshalJSON supports json.Marshaler interface
 func (v Okx24hTickers) MarshalJSON() ([]byte, error) {
 	w := jwriter.Writer{}
-	easyjsonBb14c8deEncodeGithubComShaovieCex5(&w, v)
+	easyjsonBb14c8deEncodeGithubComShaovieCex3(&w, v)
 	return w.Buffer.BuildBytes(), w.Error
 }
 
 // MarshalEasyJSON supports easyjson.Marshaler interface
 func (v Okx24hTickers) MarshalEasyJSON(w *jwriter.Writer) {
-	easyjsonBb14c8deEncodeGithubComShaovieCex5(w, v)
+	easyjsonBb14c8deEncodeGithubComShaovieCex3(w, v)
 }
 
 // UnmarshalJSON supports json.Unmarshaler interface
 func (v *Okx24hTickers) UnmarshalJSON(data []byte) error {
 	r := jlexer.Lexer{Data: data}
-	easyjsonBb14c8deDecodeGithubComShaovieCex5(&r, v)
+	easyjsonBb14c8deDecodeGithubComShaovieCex3(&r, v)
 	return r.Error()
 }
 
 // UnmarshalEasyJSON supports easyjson.Unmarshaler interface
 func (v *Okx24hTickers) UnmarshalEasyJSON(l *jlexer.Lexer) {
-	easyjsonBb14c8deDecodeGithubComShaovieCex5(l, v)
+	easyjsonBb14c8deDecodeGithubComShaovieCex3(l, v)
 }
-func easyjsonBb14c8deDecodeGithubComShaovieCex6(in *jlexer.Lexer, out *Okx24hTicker) {
+func easyjsonBb14c8deDecodeGithubComShaovieCex4(in *jlexer.Lexer, out *Okx24hTicker) {
 	isTopLevel := in.IsStart()
 	if in.IsNull() {
 		if isTopLevel {
@@ -1024,7 +722,7 @@ func easyjsonBb14c8deDecodeGithubComShaovieCex6(in *jlexer.Lexer, out *Okx24hTic
 		in.Consumed()
 	}
 }
-func easyjsonBb14c8deEncodeGithubComShaovieCex6(out *jwriter.Writer, in Okx24hTicker) {
+func easyjsonBb14c8deEncodeGithubComShaovieCex4(out *jwriter.Writer, in Okx24hTicker) {
 	out.RawByte('{')
 	first := true
 	_ = first
@@ -1054,23 +752,23 @@ func easyjsonBb14c8deEncodeGithubComShaovieCex6(out *jwriter.Writer, in Okx24hTi
 // MarshalJSON supports json.Marshaler interface
 func (v Okx24hTicker) MarshalJSON() ([]byte, error) {
 	w := jwriter.Writer{}
-	easyjsonBb14c8deEncodeGithubComShaovieCex6(&w, v)
+	easyjsonBb14c8deEncodeGithubComShaovieCex4(&w, v)
 	return w.Buffer.BuildBytes(), w.Error
 }
 
 // MarshalEasyJSON supports easyjson.Marshaler interface
 func (v Okx24hTicker) MarshalEasyJSON(w *jwriter.Writer) {
-	easyjsonBb14c8deEncodeGithubComShaovieCex6(w, v)
+	easyjsonBb14c8deEncodeGithubComShaovieCex4(w, v)
 }
 
 // UnmarshalJSON supports json.Unmarshaler interface
 func (v *Okx24hTicker) UnmarshalJSON(data []byte) error {
 	r := jlexer.Lexer{Data: data}
-	easyjsonBb14c8deDecodeGithubComShaovieCex6(&r, v)
+	easyjsonBb14c8deDecodeGithubComShaovieCex4(&r, v)
 	return r.Error()
 }
 
 // UnmarshalEasyJSON supports easyjson.Unmarshaler interface
 func (v *Okx24hTicker) UnmarshalEasyJSON(l *jlexer.Lexer) {
-	easyjsonBb14c8deDecodeGithubComShaovieCex6(l, v)
+	easyjsonBb14c8deDecodeGithubComShaovieCex4(l, v)
 }

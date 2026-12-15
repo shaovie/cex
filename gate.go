@@ -13,7 +13,6 @@ import (
 	"time"
 
 	"github.com/gorilla/websocket"
-	"github.com/shopspring/decimal"
 )
 
 type Gate struct {
@@ -32,7 +31,6 @@ type Gate struct {
 	spotWsPublicClosed             bool
 	spotWsPublicClosedMtx          sync.RWMutex
 	spotWsPublicTickerInnerPool    *sync.Pool
-	spotWsPublicOrderBookInnerPool *sync.Pool
 	// 交易所符号 -> 标准符号缓存(BTC_USDT -> BTCUSDT)
 	spotWsPublicSymbolMap map[string]string
 
@@ -131,16 +129,6 @@ func (gt *Gate) Init() error {
 		gt.spotWsPublicTickerInnerPool = &sync.Pool{
 			New: func() any {
 				return &GateSpot24hTicker{}
-			},
-		}
-	}
-	if gt.spotWsPublicOrderBookInnerPool == nil {
-		gt.spotWsPublicOrderBookInnerPool = &sync.Pool{
-			New: func() any {
-				return &GateSpotOrderBook{
-					Bids: make([][2]decimal.Decimal, 0, 5),
-					Asks: make([][2]decimal.Decimal, 0, 5),
-				}
 			},
 		}
 	}

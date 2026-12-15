@@ -4,13 +4,6 @@ import (
 	"github.com/shopspring/decimal"
 )
 
-type GateSpotOrderBook struct {
-	Symbol string               `json:"s,omitempty"`
-	Time   int64                `json:"t,omitempty"`
-	Bids   [][2]decimal.Decimal `json:"bids,omitempty"`
-	Asks   [][2]decimal.Decimal `json:"asks,omitempty"`
-}
-
 type GateSpotDepth struct {
 	Symbol   string      `json:"s"`
 	Time     int64       `json:"t"`

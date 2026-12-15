@@ -19,20 +19,11 @@ import (
 )
 
 var (
-	bbSpotWsPublicOrderBookInnerPool sync.Pool
-	bbSpotWsPublicBBOInnerPool       sync.Pool
-	bbSpotWsPublicTickerInnerPool    sync.Pool
+	bbSpotWsPublicBBOInnerPool    sync.Pool
+	bbSpotWsPublicTickerInnerPool sync.Pool
 )
 
 func init() {
-	bbSpotWsPublicOrderBookInnerPool = sync.Pool{
-		New: func() any {
-			return &BybitOrderBook{
-				Bids: make([][2]decimal.Decimal, 0, 1),
-				Asks: make([][2]decimal.Decimal, 0, 1),
-			}
-		},
-	}
 	bbSpotWsPublicBBOInnerPool = sync.Pool{
 		New: func() any {
 			return &BybitSpotBBO{}
@@ -138,9 +129,6 @@ func (bb *Bybit) SpotWsPublicUnsubscribe(channels []string) {
 func (bb *Bybit) SpotWsPublicTickerPoolPut(v any) {
 	wsPublicTickerPool.Put(v)
 }
-func (bb *Bybit) SpotWsPublicOrderBook5PoolPut(v any) {
-	wsPublicOrderBook5Pool.Put(v)
-}
 func (bb *Bybit) SpotWsPublicBBOPoolPut(v any) {
 	wsPublicBBOPool.Put(v)
 }
@@ -218,33 +206,6 @@ func (bb *Bybit) SpotWsPublicClose() {
 	}
 	bb.spotWsPublicClosed = true
 	bb.spotWsPublicConn.Close()
-}
-func (bb *Bybit) spotWsHandleOrderBook5(msg *BybitWsPubMsg, ch chan<- any) {
-	depth := bbSpotWsPublicOrderBookInnerPool.Get().(*BybitOrderBook)
-	defer bbSpotWsPublicOrderBookInnerPool.Put(depth)
-	depth.Bids = depth.Bids[:0]
-	depth.Asks = depth.Asks[:0]
-	if err := easyjson.Unmarshal(msg.Data, depth); err == nil {
-		if len(depth.Bids) != len(depth.Asks) {
-			ilog.Error(bb.Name() + " spot.ws.public " + msg.Topic + " orderbook5 exception")
-			return
-		}
-		obd := wsPublicOrderBook5Pool.Get().(*OrderBookDepth)
-		obd.Symbol = depth.Symbol
-		obd.Level = len(depth.Bids)
-		obd.Time = msg.Time
-		obd.Bids = obd.Bids[:0]
-		obd.Asks = obd.Asks[:0]
-		for i, v := range depth.Bids {
-			bTk := Ticker{Price: v[0], Quantity: v[1]}
-			obd.Bids = append(obd.Bids, bTk)
-
-			v2 := depth.Asks[i]
-			aTk := Ticker{Price: v2[0], Quantity: v2[1]}
-			obd.Asks = append(obd.Asks, aTk)
-		}
-		ch <- obd
-	}
 }
 func (bb *Bybit) spotWsHandleBBO(msg *BybitWsPubMsg, ch chan<- any) {
 	bbo := bbSpotWsPublicBBOInnerPool.Get().(*BybitSpotBBO)

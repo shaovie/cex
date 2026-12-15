@@ -17,7 +17,6 @@ import (
 
 // MEXC行情推送的频道: 只有.pb频道可以订阅成功, 报文是protobuf
 // bbo:       spot@public.aggre.bookTicker.v3.api.pb@100ms@BTCUSDT
-// orderbook5: spot@public.limit.depth.v3.api.pb@BTCUSDT@5
 // trades:    spot@public.aggre.deals.v3.api.pb@100ms@BTCUSDT
 var (
 	mcWsPingMsg = []byte(`{"method":"PING"}`)
@@ -76,8 +75,6 @@ func (mc *Mexc) spotWsPublicEvent(method string, channels []string) {
 			}
 			if arr[0] == "bbo" {
 				params = append(params, "spot@public.aggre.bookTicker.v3.api.pb@100ms@"+sym)
-			} else if arr[0] == "orderbook5" {
-				params = append(params, "spot@public.limit.depth.v3.api.pb@"+sym+"@5")
 			} else if arr[0] == "trades" {
 				params = append(params, "spot@public.aggre.deals.v3.api.pb@100ms@"+sym)
 			}
@@ -99,9 +96,6 @@ func (mc *Mexc) SpotWsPublicSubscribe(channels []string) {
 }
 func (mc *Mexc) SpotWsPublicUnsubscribe(channels []string) {
 	mc.spotWsPublicEvent("UNSUBSCRIPTION", channels)
-}
-func (mc *Mexc) SpotWsPublicOrderBook5PoolPut(v any) {
-	wsPublicOrderBook5Pool.Put(v)
 }
 func (mc *Mexc) SpotWsPublicBBOPoolPut(v any) {
 	wsPublicBBOPool.Put(v)
@@ -179,8 +173,6 @@ func (mc *Mexc) spotWsHandlePublic(recv []byte, ch chan<- any) {
 	bodyField, symbol, sendTime, body := mcWsDecode(recv)
 	if bodyField == 315 { // PublicAggreBookTickerV3Api
 		mc.spotWsHandleBBO(symbol, sendTime, body, ch)
-	} else if bodyField == 303 { // PublicLimitDepthsV3Api
-		mc.spotWsHandleOrderBook5(symbol, sendTime, body, ch)
 	} else if bodyField == 314 { // PublicAggreDealsV3Api
 		mc.spotWsHandleTrade(symbol, sendTime, body, ch)
 	}
@@ -228,31 +220,6 @@ func (mc *Mexc) spotWsHandleBBO(symbol string, sendTime int64, data []byte, ch c
 	bbo.AskPrice = askPriceD
 	bbo.AskQty = askQtyD
 	ch <- bbo
-}
-func (mc *Mexc) spotWsHandleOrderBook5(symbol string, sendTime int64, data []byte, ch chan<- any) {
-	obd := wsPublicOrderBook5Pool.Get().(*OrderBookDepth)
-	obd.Symbol = symbol
-	obd.Level = 5
-	obd.Time = sendTime
-	obd.Bids = obd.Bids[:0]
-	obd.Asks = obd.Asks[:0]
-	mcPbEach(data, func(num, wire int, val []byte) {
-		if num != 1 && num != 2 { // 1 asks 2 bids
-			return
-		}
-		price, qty := mcPbPriceQty(val)
-		tk := Ticker{Price: mcToDecimal(price), Quantity: mcToDecimal(qty)}
-		if num == 1 {
-			obd.Asks = append(obd.Asks, tk)
-		} else {
-			obd.Bids = append(obd.Bids, tk)
-		}
-	})
-	if len(obd.Bids) == 0 || len(obd.Asks) == 0 {
-		wsPublicOrderBook5Pool.Put(obd) // 无效数据, 归还池子
-		return
-	}
-	ch <- obd
 }
 func (mc *Mexc) spotWsHandleTrade(symbol string, sendTime int64, data []byte, ch chan<- any) {
 	mcPbEach(data, func(num, wire int, val []byte) {

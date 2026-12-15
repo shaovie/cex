@@ -32,7 +32,6 @@ type Caex struct {
 	spotWsPublicClosed       bool
 	spotWsPublicClosedMtx    sync.RWMutex
 	spotWsPublicBBOSymbols   map[string]bool
-	spotWsPublicDepthSymbols map[string]bool
 
 	spotWsPrivateConn         *websocket.Conn
 	spotWsPrivateConnMtx      sync.Mutex
@@ -83,7 +82,6 @@ func (ca *Caex) Init() error {
 	ca.resetBboThrottle()
 	ca.spotWsPublicClosed = true
 	ca.spotWsPublicBBOSymbols = make(map[string]bool, 16)
-	ca.spotWsPublicDepthSymbols = make(map[string]bool, 16)
 	ca.spotWsPrivateClosed = true
 	return nil
 }

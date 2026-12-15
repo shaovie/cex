@@ -90,8 +90,6 @@ func (bg *Bitget) spotWsPublicEvent(event string, channels []string) {
 		}
 		if arr[0] == "bbo" {
 			argL = append(argL, bg.wsPubArg("books1", arr[1])...)
-		} else if arr[0] == "orderbook5" {
-			argL = append(argL, bg.wsPubArg("books5", arr[1])...)
 		} else if arr[0] == "ticker" {
 			argL = append(argL, bg.wsPubArg("ticker", arr[1])...)
 		} else if arr[0] == "trades" {
@@ -117,9 +115,6 @@ func (bg *Bitget) SpotWsPublicUnsubscribe(channels []string) {
 }
 func (bg *Bitget) SpotWsPublicTickerPoolPut(v any) {
 	wsPublicTickerPool.Put(v)
-}
-func (bg *Bitget) SpotWsPublicOrderBook5PoolPut(v any) {
-	wsPublicOrderBook5Pool.Put(v)
 }
 func (bg *Bitget) SpotWsPublicBBOPoolPut(v any) {
 	wsPublicBBOPool.Put(v)
@@ -176,8 +171,6 @@ func (bg *Bitget) SpotWsPublicLoop(ch chan<- any) {
 			ilog.Error(bg.Name() + " spot.ws.public recv err:" + msg.Code + " " + msg.Msg + " " + string(recv))
 		} else if msg.Arg.Topic == "books1" {
 			bg.spotWsHandleBBO(msg.Arg.Symbol, msg.Data, ch)
-		} else if msg.Arg.Topic == "books5" {
-			bg.spotWsHandleOrderBook(msg.Arg.Symbol, msg.Data, ch)
 		} else if msg.Arg.Topic == "ticker" {
 			bg.spotWsHandle24hTicker(msg.Arg.Symbol, msg.Data, ch)
 		} else if msg.Arg.Topic == "trade" || msg.Arg.Topic == "publicTrade" {
@@ -246,29 +239,6 @@ func (bg *Bitget) spotWsHandleBBO(symbol string, data []byte, ch chan<- any) {
 	obd.BidQty = bidQty
 	obd.AskPrice = askPrice
 	obd.AskQty = askQty
-	ch <- obd
-}
-func (bg *Bitget) spotWsHandleOrderBook(symbol string, data []byte, ch chan<- any) {
-	depth := []BitgetWsOrderBook{}
-	if err := json.Unmarshal(data, &depth); err != nil || len(depth) == 0 {
-		return
-	}
-	if len(depth[0].Bids) == 0 || len(depth[0].Asks) == 0 {
-		return
-	}
-	ts, _ := strconv.ParseInt(depth[0].Ts, 10, 64)
-	obd := wsPublicOrderBook5Pool.Get().(*OrderBookDepth)
-	obd.Symbol = strings.ToUpper(symbol)
-	obd.Level = len(depth[0].Bids)
-	obd.Time = ts
-	obd.Bids = obd.Bids[:0]
-	obd.Asks = obd.Asks[:0]
-	for _, v := range depth[0].Bids {
-		obd.Bids = append(obd.Bids, Ticker{Price: v[0], Quantity: v[1]})
-	}
-	for _, v := range depth[0].Asks {
-		obd.Asks = append(obd.Asks, Ticker{Price: v[0], Quantity: v[1]})
-	}
 	ch <- obd
 }
 func (bg *Bitget) spotWsHandle24hTicker(symbol string, data []byte, ch chan<- any) {

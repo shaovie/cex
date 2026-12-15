@@ -9,9 +9,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/emirpasic/gods/v2/maps/treemap"
 	"github.com/gorilla/websocket"
-	"github.com/shopspring/decimal"
 )
 
 type Bigone struct {
@@ -31,10 +29,6 @@ type Bigone struct {
 	spotWsPublicClosed             bool
 	spotWsPublicClosedMtx          sync.RWMutex
 	spotWsPublicTickerInnerPool    *sync.Pool
-	spotWsPublicOrderBookInnerPool *sync.Pool
-	spotWsOrderBookBids            map[string]*treemap.Map[decimal.Decimal, string]
-	spotWsOrderBookAsks            map[string]*treemap.Map[decimal.Decimal, string]
-	spotWsOrderBookSeqId           map[string]string
 
 	// 交易所符号 -> 标准符号缓存(BTC-USDT -> BTCUSDT)
 	// 公有流与私有流各用各的表, 分别由各自的goroutine处理, 因此都不用加锁
@@ -99,24 +93,8 @@ func (bo *Bigone) Init() error {
 	bo.resetBboThrottle()
 	bo.spotWsPublicClosed = true
 	bo.spotWsPrivateClosed = true
-	bo.spotWsOrderBookBids = make(map[string]*treemap.Map[decimal.Decimal, string], 512)
-	bo.spotWsOrderBookAsks = make(map[string]*treemap.Map[decimal.Decimal, string], 512)
-	bo.spotWsOrderBookSeqId = make(map[string]string, 16)
 	bo.spotWsPublicSymbolMap = make(map[string]string, 128)
 	bo.spotWsPrivateSymbolMap = make(map[string]string, 16)
-
-	if bo.spotWsPublicOrderBookInnerPool == nil {
-		bo.spotWsPublicOrderBookInnerPool = &sync.Pool{
-			New: func() any {
-				return &BigoneSpotOrderBook{
-					Depth: BigoneSpotOrderBookDepth{
-						Bids: make([]BigoneSpotOrderBookItem, 0, 5),
-						Asks: make([]BigoneSpotOrderBookItem, 0, 5),
-					},
-				}
-			},
-		}
-	}
 	return nil
 }
 func (bo *Bigone) jwt() string {

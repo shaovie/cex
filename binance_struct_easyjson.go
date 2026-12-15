@@ -7,7 +7,6 @@ import (
 	easyjson "github.com/mailru/easyjson"
 	jlexer "github.com/mailru/easyjson/jlexer"
 	jwriter "github.com/mailru/easyjson/jwriter"
-	decimal "github.com/shopspring/decimal"
 )
 
 // suppress unused package warning
@@ -218,7 +217,7 @@ func (v *BinanceSpotPublicTrade) UnmarshalJSON(data []byte) error {
 func (v *BinanceSpotPublicTrade) UnmarshalEasyJSON(l *jlexer.Lexer) {
 	easyjsonC5a5ed42DecodeGithubComShaovieCex1(l, v)
 }
-func easyjsonC5a5ed42DecodeGithubComShaovieCex2(in *jlexer.Lexer, out *BinanceSpotOrderBook) {
+func easyjsonC5a5ed42DecodeGithubComShaovieCex2(in *jlexer.Lexer, out *BinanceSpotDepth) {
 	isTopLevel := in.IsStart()
 	if in.IsNull() {
 		if isTopLevel {
@@ -232,6 +231,12 @@ func easyjsonC5a5ed42DecodeGithubComShaovieCex2(in *jlexer.Lexer, out *BinanceSp
 		key := in.UnsafeFieldName(false)
 		in.WantColon()
 		switch key {
+		case "lastUpdateId":
+			if in.IsNull() {
+				in.Skip()
+			} else {
+				out.LastUpdateId = int64(in.Int64())
+			}
 		case "bids":
 			if in.IsNull() {
 				in.Skip()
@@ -240,15 +245,15 @@ func easyjsonC5a5ed42DecodeGithubComShaovieCex2(in *jlexer.Lexer, out *BinanceSp
 				in.Delim('[')
 				if out.Bids == nil {
 					if !in.IsDelim(']') {
-						out.Bids = make([][2]decimal.Decimal, 0, 2)
+						out.Bids = make([][2]string, 0, 2)
 					} else {
-						out.Bids = [][2]decimal.Decimal{}
+						out.Bids = [][2]string{}
 					}
 				} else {
 					out.Bids = (out.Bids)[:0]
 				}
 				for !in.IsDelim(']') {
-					var v1 [2]decimal.Decimal
+					var v1 [2]string
 					if in.IsNull() {
 						in.Skip()
 					} else {
@@ -259,9 +264,7 @@ func easyjsonC5a5ed42DecodeGithubComShaovieCex2(in *jlexer.Lexer, out *BinanceSp
 								if in.IsNull() {
 									in.Skip()
 								} else {
-									if data := in.Raw(); in.Ok() {
-										in.AddError(((v1)[v2]).UnmarshalJSON(data))
-									}
+									(v1)[v2] = string(in.String())
 								}
 								v2++
 							} else {
@@ -284,15 +287,15 @@ func easyjsonC5a5ed42DecodeGithubComShaovieCex2(in *jlexer.Lexer, out *BinanceSp
 				in.Delim('[')
 				if out.Asks == nil {
 					if !in.IsDelim(']') {
-						out.Asks = make([][2]decimal.Decimal, 0, 2)
+						out.Asks = make([][2]string, 0, 2)
 					} else {
-						out.Asks = [][2]decimal.Decimal{}
+						out.Asks = [][2]string{}
 					}
 				} else {
 					out.Asks = (out.Asks)[:0]
 				}
 				for !in.IsDelim(']') {
-					var v3 [2]decimal.Decimal
+					var v3 [2]string
 					if in.IsNull() {
 						in.Skip()
 					} else {
@@ -303,9 +306,7 @@ func easyjsonC5a5ed42DecodeGithubComShaovieCex2(in *jlexer.Lexer, out *BinanceSp
 								if in.IsNull() {
 									in.Skip()
 								} else {
-									if data := in.Raw(); in.Ok() {
-										in.AddError(((v3)[v4]).UnmarshalJSON(data))
-									}
+									(v3)[v4] = string(in.String())
 								}
 								v4++
 							} else {
@@ -330,15 +331,21 @@ func easyjsonC5a5ed42DecodeGithubComShaovieCex2(in *jlexer.Lexer, out *BinanceSp
 		in.Consumed()
 	}
 }
-func easyjsonC5a5ed42EncodeGithubComShaovieCex2(out *jwriter.Writer, in BinanceSpotOrderBook) {
+func easyjsonC5a5ed42EncodeGithubComShaovieCex2(out *jwriter.Writer, in BinanceSpotDepth) {
 	out.RawByte('{')
 	first := true
 	_ = first
-	if len(in.Bids) != 0 {
-		const prefix string = ",\"bids\":"
-		first = false
+	{
+		const prefix string = ",\"lastUpdateId\":"
 		out.RawString(prefix[1:])
-		{
+		out.Int64(int64(in.LastUpdateId))
+	}
+	{
+		const prefix string = ",\"bids\":"
+		out.RawString(prefix)
+		if in.Bids == nil && (out.Flags&jwriter.NilSliceAsEmpty) == 0 {
+			out.RawString("null")
+		} else {
 			out.RawByte('[')
 			for v5, v6 := range in.Bids {
 				if v5 > 0 {
@@ -349,22 +356,19 @@ func easyjsonC5a5ed42EncodeGithubComShaovieCex2(out *jwriter.Writer, in BinanceS
 					if v7 > 0 {
 						out.RawByte(',')
 					}
-					out.Raw(((v6)[v7]).MarshalJSON())
+					out.String(string((v6)[v7]))
 				}
 				out.RawByte(']')
 			}
 			out.RawByte(']')
 		}
 	}
-	if len(in.Asks) != 0 {
+	{
 		const prefix string = ",\"asks\":"
-		if first {
-			first = false
-			out.RawString(prefix[1:])
+		out.RawString(prefix)
+		if in.Asks == nil && (out.Flags&jwriter.NilSliceAsEmpty) == 0 {
+			out.RawString("null")
 		} else {
-			out.RawString(prefix)
-		}
-		{
 			out.RawByte('[')
 			for v8, v9 := range in.Asks {
 				if v8 > 0 {
@@ -375,7 +379,7 @@ func easyjsonC5a5ed42EncodeGithubComShaovieCex2(out *jwriter.Writer, in BinanceS
 					if v10 > 0 {
 						out.RawByte(',')
 					}
-					out.Raw(((v9)[v10]).MarshalJSON())
+					out.String(string((v9)[v10]))
 				}
 				out.RawByte(']')
 			}
@@ -386,26 +390,26 @@ func easyjsonC5a5ed42EncodeGithubComShaovieCex2(out *jwriter.Writer, in BinanceS
 }
 
 // MarshalJSON supports json.Marshaler interface
-func (v BinanceSpotOrderBook) MarshalJSON() ([]byte, error) {
+func (v BinanceSpotDepth) MarshalJSON() ([]byte, error) {
 	w := jwriter.Writer{}
 	easyjsonC5a5ed42EncodeGithubComShaovieCex2(&w, v)
 	return w.Buffer.BuildBytes(), w.Error
 }
 
 // MarshalEasyJSON supports easyjson.Marshaler interface
-func (v BinanceSpotOrderBook) MarshalEasyJSON(w *jwriter.Writer) {
+func (v BinanceSpotDepth) MarshalEasyJSON(w *jwriter.Writer) {
 	easyjsonC5a5ed42EncodeGithubComShaovieCex2(w, v)
 }
 
 // UnmarshalJSON supports json.Unmarshaler interface
-func (v *BinanceSpotOrderBook) UnmarshalJSON(data []byte) error {
+func (v *BinanceSpotDepth) UnmarshalJSON(data []byte) error {
 	r := jlexer.Lexer{Data: data}
 	easyjsonC5a5ed42DecodeGithubComShaovieCex2(&r, v)
 	return r.Error()
 }
 
 // UnmarshalEasyJSON supports easyjson.Unmarshaler interface
-func (v *BinanceSpotOrderBook) UnmarshalEasyJSON(l *jlexer.Lexer) {
+func (v *BinanceSpotDepth) UnmarshalEasyJSON(l *jlexer.Lexer) {
 	easyjsonC5a5ed42DecodeGithubComShaovieCex2(l, v)
 }
 func easyjsonC5a5ed42DecodeGithubComShaovieCex3(in *jlexer.Lexer, out *BinanceSpotBBO) {
@@ -627,245 +631,7 @@ func (v *BinanceSpot24hTicker) UnmarshalJSON(data []byte) error {
 func (v *BinanceSpot24hTicker) UnmarshalEasyJSON(l *jlexer.Lexer) {
 	easyjsonC5a5ed42DecodeGithubComShaovieCex4(l, v)
 }
-func easyjsonC5a5ed42DecodeGithubComShaovieCex5(in *jlexer.Lexer, out *BinanceFuturesOrderBook) {
-	isTopLevel := in.IsStart()
-	if in.IsNull() {
-		if isTopLevel {
-			in.Consumed()
-		}
-		in.Skip()
-		return
-	}
-	in.Delim('{')
-	for !in.IsDelim('}') {
-		key := in.UnsafeFieldName(false)
-		in.WantColon()
-		switch key {
-		case "e":
-			if in.IsNull() {
-				in.Skip()
-			} else {
-				out.Event = string(in.String())
-			}
-		case "E":
-			if in.IsNull() {
-				in.Skip()
-			} else {
-				out.Time = int64(in.Int64())
-			}
-		case "s":
-			if in.IsNull() {
-				in.Skip()
-			} else {
-				out.Symbol = string(in.String())
-			}
-		case "b":
-			if in.IsNull() {
-				in.Skip()
-				out.Bids = nil
-			} else {
-				in.Delim('[')
-				if out.Bids == nil {
-					if !in.IsDelim(']') {
-						out.Bids = make([][2]decimal.Decimal, 0, 2)
-					} else {
-						out.Bids = [][2]decimal.Decimal{}
-					}
-				} else {
-					out.Bids = (out.Bids)[:0]
-				}
-				for !in.IsDelim(']') {
-					var v11 [2]decimal.Decimal
-					if in.IsNull() {
-						in.Skip()
-					} else {
-						in.Delim('[')
-						v12 := 0
-						for !in.IsDelim(']') {
-							if v12 < 2 {
-								if in.IsNull() {
-									in.Skip()
-								} else {
-									if data := in.Raw(); in.Ok() {
-										in.AddError(((v11)[v12]).UnmarshalJSON(data))
-									}
-								}
-								v12++
-							} else {
-								in.SkipRecursive()
-							}
-							in.WantComma()
-						}
-						in.Delim(']')
-					}
-					out.Bids = append(out.Bids, v11)
-					in.WantComma()
-				}
-				in.Delim(']')
-			}
-		case "a":
-			if in.IsNull() {
-				in.Skip()
-				out.Asks = nil
-			} else {
-				in.Delim('[')
-				if out.Asks == nil {
-					if !in.IsDelim(']') {
-						out.Asks = make([][2]decimal.Decimal, 0, 2)
-					} else {
-						out.Asks = [][2]decimal.Decimal{}
-					}
-				} else {
-					out.Asks = (out.Asks)[:0]
-				}
-				for !in.IsDelim(']') {
-					var v13 [2]decimal.Decimal
-					if in.IsNull() {
-						in.Skip()
-					} else {
-						in.Delim('[')
-						v14 := 0
-						for !in.IsDelim(']') {
-							if v14 < 2 {
-								if in.IsNull() {
-									in.Skip()
-								} else {
-									if data := in.Raw(); in.Ok() {
-										in.AddError(((v13)[v14]).UnmarshalJSON(data))
-									}
-								}
-								v14++
-							} else {
-								in.SkipRecursive()
-							}
-							in.WantComma()
-						}
-						in.Delim(']')
-					}
-					out.Asks = append(out.Asks, v13)
-					in.WantComma()
-				}
-				in.Delim(']')
-			}
-		default:
-			in.SkipRecursive()
-		}
-		in.WantComma()
-	}
-	in.Delim('}')
-	if isTopLevel {
-		in.Consumed()
-	}
-}
-func easyjsonC5a5ed42EncodeGithubComShaovieCex5(out *jwriter.Writer, in BinanceFuturesOrderBook) {
-	out.RawByte('{')
-	first := true
-	_ = first
-	if in.Event != "" {
-		const prefix string = ",\"e\":"
-		first = false
-		out.RawString(prefix[1:])
-		out.String(string(in.Event))
-	}
-	if in.Time != 0 {
-		const prefix string = ",\"E\":"
-		if first {
-			first = false
-			out.RawString(prefix[1:])
-		} else {
-			out.RawString(prefix)
-		}
-		out.Int64(int64(in.Time))
-	}
-	if in.Symbol != "" {
-		const prefix string = ",\"s\":"
-		if first {
-			first = false
-			out.RawString(prefix[1:])
-		} else {
-			out.RawString(prefix)
-		}
-		out.String(string(in.Symbol))
-	}
-	if len(in.Bids) != 0 {
-		const prefix string = ",\"b\":"
-		if first {
-			first = false
-			out.RawString(prefix[1:])
-		} else {
-			out.RawString(prefix)
-		}
-		{
-			out.RawByte('[')
-			for v15, v16 := range in.Bids {
-				if v15 > 0 {
-					out.RawByte(',')
-				}
-				out.RawByte('[')
-				for v17 := range v16 {
-					if v17 > 0 {
-						out.RawByte(',')
-					}
-					out.Raw(((v16)[v17]).MarshalJSON())
-				}
-				out.RawByte(']')
-			}
-			out.RawByte(']')
-		}
-	}
-	if len(in.Asks) != 0 {
-		const prefix string = ",\"a\":"
-		if first {
-			first = false
-			out.RawString(prefix[1:])
-		} else {
-			out.RawString(prefix)
-		}
-		{
-			out.RawByte('[')
-			for v18, v19 := range in.Asks {
-				if v18 > 0 {
-					out.RawByte(',')
-				}
-				out.RawByte('[')
-				for v20 := range v19 {
-					if v20 > 0 {
-						out.RawByte(',')
-					}
-					out.Raw(((v19)[v20]).MarshalJSON())
-				}
-				out.RawByte(']')
-			}
-			out.RawByte(']')
-		}
-	}
-	out.RawByte('}')
-}
-
-// MarshalJSON supports json.Marshaler interface
-func (v BinanceFuturesOrderBook) MarshalJSON() ([]byte, error) {
-	w := jwriter.Writer{}
-	easyjsonC5a5ed42EncodeGithubComShaovieCex5(&w, v)
-	return w.Buffer.BuildBytes(), w.Error
-}
-
-// MarshalEasyJSON supports easyjson.Marshaler interface
-func (v BinanceFuturesOrderBook) MarshalEasyJSON(w *jwriter.Writer) {
-	easyjsonC5a5ed42EncodeGithubComShaovieCex5(w, v)
-}
-
-// UnmarshalJSON supports json.Unmarshaler interface
-func (v *BinanceFuturesOrderBook) UnmarshalJSON(data []byte) error {
-	r := jlexer.Lexer{Data: data}
-	easyjsonC5a5ed42DecodeGithubComShaovieCex5(&r, v)
-	return r.Error()
-}
-
-// UnmarshalEasyJSON supports easyjson.Unmarshaler interface
-func (v *BinanceFuturesOrderBook) UnmarshalEasyJSON(l *jlexer.Lexer) {
-	easyjsonC5a5ed42DecodeGithubComShaovieCex5(l, v)
-}
-func easyjsonC5a5ed42DecodeGithubComShaovieCex6(in *jlexer.Lexer, out *BinanceFuturesBBO) {
+func easyjsonC5a5ed42DecodeGithubComShaovieCex5(in *jlexer.Lexer, out *BinanceFuturesBBO) {
 	isTopLevel := in.IsStart()
 	if in.IsNull() {
 		if isTopLevel {
@@ -925,7 +691,7 @@ func easyjsonC5a5ed42DecodeGithubComShaovieCex6(in *jlexer.Lexer, out *BinanceFu
 		in.Consumed()
 	}
 }
-func easyjsonC5a5ed42EncodeGithubComShaovieCex6(out *jwriter.Writer, in BinanceFuturesBBO) {
+func easyjsonC5a5ed42EncodeGithubComShaovieCex5(out *jwriter.Writer, in BinanceFuturesBBO) {
 	out.RawByte('{')
 	first := true
 	_ = first
@@ -976,27 +742,27 @@ func easyjsonC5a5ed42EncodeGithubComShaovieCex6(out *jwriter.Writer, in BinanceF
 // MarshalJSON supports json.Marshaler interface
 func (v BinanceFuturesBBO) MarshalJSON() ([]byte, error) {
 	w := jwriter.Writer{}
-	easyjsonC5a5ed42EncodeGithubComShaovieCex6(&w, v)
+	easyjsonC5a5ed42EncodeGithubComShaovieCex5(&w, v)
 	return w.Buffer.BuildBytes(), w.Error
 }
 
 // MarshalEasyJSON supports easyjson.Marshaler interface
 func (v BinanceFuturesBBO) MarshalEasyJSON(w *jwriter.Writer) {
-	easyjsonC5a5ed42EncodeGithubComShaovieCex6(w, v)
+	easyjsonC5a5ed42EncodeGithubComShaovieCex5(w, v)
 }
 
 // UnmarshalJSON supports json.Unmarshaler interface
 func (v *BinanceFuturesBBO) UnmarshalJSON(data []byte) error {
 	r := jlexer.Lexer{Data: data}
-	easyjsonC5a5ed42DecodeGithubComShaovieCex6(&r, v)
+	easyjsonC5a5ed42DecodeGithubComShaovieCex5(&r, v)
 	return r.Error()
 }
 
 // UnmarshalEasyJSON supports easyjson.Unmarshaler interface
 func (v *BinanceFuturesBBO) UnmarshalEasyJSON(l *jlexer.Lexer) {
-	easyjsonC5a5ed42DecodeGithubComShaovieCex6(l, v)
+	easyjsonC5a5ed42DecodeGithubComShaovieCex5(l, v)
 }
-func easyjsonC5a5ed42DecodeGithubComShaovieCex7(in *jlexer.Lexer, out *BinanceFutures24hTicker) {
+func easyjsonC5a5ed42DecodeGithubComShaovieCex6(in *jlexer.Lexer, out *BinanceFutures24hTicker) {
 	isTopLevel := in.IsStart()
 	if in.IsNull() {
 		if isTopLevel {
@@ -1050,7 +816,7 @@ func easyjsonC5a5ed42DecodeGithubComShaovieCex7(in *jlexer.Lexer, out *BinanceFu
 		in.Consumed()
 	}
 }
-func easyjsonC5a5ed42EncodeGithubComShaovieCex7(out *jwriter.Writer, in BinanceFutures24hTicker) {
+func easyjsonC5a5ed42EncodeGithubComShaovieCex6(out *jwriter.Writer, in BinanceFutures24hTicker) {
 	out.RawByte('{')
 	first := true
 	_ = first
@@ -1080,23 +846,23 @@ func easyjsonC5a5ed42EncodeGithubComShaovieCex7(out *jwriter.Writer, in BinanceF
 // MarshalJSON supports json.Marshaler interface
 func (v BinanceFutures24hTicker) MarshalJSON() ([]byte, error) {
 	w := jwriter.Writer{}
-	easyjsonC5a5ed42EncodeGithubComShaovieCex7(&w, v)
+	easyjsonC5a5ed42EncodeGithubComShaovieCex6(&w, v)
 	return w.Buffer.BuildBytes(), w.Error
 }
 
 // MarshalEasyJSON supports easyjson.Marshaler interface
 func (v BinanceFutures24hTicker) MarshalEasyJSON(w *jwriter.Writer) {
-	easyjsonC5a5ed42EncodeGithubComShaovieCex7(w, v)
+	easyjsonC5a5ed42EncodeGithubComShaovieCex6(w, v)
 }
 
 // UnmarshalJSON supports json.Unmarshaler interface
 func (v *BinanceFutures24hTicker) UnmarshalJSON(data []byte) error {
 	r := jlexer.Lexer{Data: data}
-	easyjsonC5a5ed42DecodeGithubComShaovieCex7(&r, v)
+	easyjsonC5a5ed42DecodeGithubComShaovieCex6(&r, v)
 	return r.Error()
 }
 
 // UnmarshalEasyJSON supports easyjson.Unmarshaler interface
 func (v *BinanceFutures24hTicker) UnmarshalEasyJSON(l *jlexer.Lexer) {
-	easyjsonC5a5ed42DecodeGithubComShaovieCex7(l, v)
+	easyjsonC5a5ed42DecodeGithubComShaovieCex6(l, v)
 }

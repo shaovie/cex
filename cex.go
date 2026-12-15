@@ -59,8 +59,7 @@ type Exchanger interface {
 	//= ws public
 	// cex object 如果closed需要重新连接时，请不要复用，一定要创建新的obj
 	SpotWsPublicOpen() error
-	// channels: orderbook5@symbolA,symbolB (5档)
-	//           bbo@symbolA,symbolB     // 最优买卖价 只binance,bybit,bbo,okx,gate实现
+	// channels: bbo@symbolA,symbolB     // 最优买卖价 只binance,bybit,bbo,okx,gate实现
 	//           depth.N@symbolA,symbolB // N是档位，0表示交易所支持最小档数，99999表示全部深度.
 	//           ticker@symbolA,symbolB     // bigone不支持
 	//           trades@symbolA,symbolB // 仅限bigone,binance
@@ -70,7 +69,6 @@ type Exchanger interface {
 	// 设置某交易对BBO推送的最小间隔(毫秒): 间隔内的推送丢弃, 0表示不过滤; 支持运行中修改
 	SpotWsPublicSetBBOInterval(symbol string, interval int64)
 	SpotWsPublicTickerPoolPut(v any)
-	SpotWsPublicOrderBook5PoolPut(v any)
 	SpotWsPublicDepthPoolPut(v any)
 	SpotWsPublicBBOPoolPut(v any)
 	SpotWsPublicTradePoolPut(v any)
@@ -169,8 +167,7 @@ type Exchanger interface {
 		[]FuturesProfitLossHistory, error)
 
 	// ws
-	// channels: orderbook5@symbolA,symbolB
-	//           bbo@symbolA,symbolB     // 最优买卖价 只binance实现
+	// channels: bbo@symbolA,symbolB     // 最优买卖价 只binance实现
 	//           ticker@symbol,symbol2
 	FuturesWsPublicOpen(typ string) error
 	FuturesWsPublicSubscribe(channels []string)
@@ -178,7 +175,6 @@ type Exchanger interface {
 	// 设置某交易对BBO推送的最小间隔(毫秒): 间隔内的推送丢弃, 0表示不过滤; 支持运行中修改
 	FuturesWsPublicSetBBOInterval(symbol string, interval int64)
 	FuturesWsPublicTickerPoolPut(v any)
-	FuturesWsPublicOrderBook5PoolPut(v any)
 	FuturesWsPublicBBOPoolPut(v any)
 	// Loop结束时会close(ch)
 	FuturesWsPublicLoop(ch chan<- any)

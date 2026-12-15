@@ -64,7 +64,6 @@ func (ca *Caex) spotWsPublicEvent(event string, channels []string) {
 	type subItem struct {
 		Symbol string
 		Topic  string
-		Kind   string
 	}
 	items := make([]subItem, 0, 4)
 	for _, c := range channels {
@@ -77,12 +76,12 @@ func (ca *Caex) spotWsPublicEvent(event string, channels []string) {
 			if symbol == "" {
 				continue
 			}
-			if arr[0] == "bbo" || arr[0] == "orderbook5" {
-				items = append(items, subItem{symbol, "depth", arr[0]})
+			if arr[0] == "bbo" {
+				items = append(items, subItem{symbol, "depth"})
 			} else if arr[0] == "ticker" {
-				items = append(items, subItem{symbol, "realtime", arr[0]})
+				items = append(items, subItem{symbol, "realtime"})
 			} else if arr[0] == "trades" {
-				items = append(items, subItem{symbol, "trade", arr[0]})
+				items = append(items, subItem{symbol, "trade"})
 			}
 		}
 	}
@@ -94,31 +93,13 @@ func (ca *Caex) spotWsPublicEvent(event string, channels []string) {
 	for i := range items {
 		send := true
 		if items[i].Topic == "depth" {
-			if items[i].Kind == "bbo" {
-				wasDepth := ca.spotWsPublicBBOSymbols[items[i].Symbol] ||
-					ca.spotWsPublicDepthSymbols[items[i].Symbol]
-				if event == "sub" {
-					ca.spotWsPublicBBOSymbols[items[i].Symbol] = true
-				} else {
-					delete(ca.spotWsPublicBBOSymbols, items[i].Symbol)
-				}
-				nowDepth := ca.spotWsPublicBBOSymbols[items[i].Symbol] ||
-					ca.spotWsPublicDepthSymbols[items[i].Symbol]
-				send = (event == "sub" && !wasDepth) ||
-					(event != "sub" && wasDepth && !nowDepth)
+			wasDepth := ca.spotWsPublicBBOSymbols[items[i].Symbol]
+			if event == "sub" {
+				ca.spotWsPublicBBOSymbols[items[i].Symbol] = true
 			} else {
-				wasDepth := ca.spotWsPublicBBOSymbols[items[i].Symbol] ||
-					ca.spotWsPublicDepthSymbols[items[i].Symbol]
-				if event == "sub" {
-					ca.spotWsPublicDepthSymbols[items[i].Symbol] = true
-				} else {
-					delete(ca.spotWsPublicDepthSymbols, items[i].Symbol)
-				}
-				nowDepth := ca.spotWsPublicBBOSymbols[items[i].Symbol] ||
-					ca.spotWsPublicDepthSymbols[items[i].Symbol]
-				send = (event == "sub" && !wasDepth) ||
-					(event != "sub" && wasDepth && !nowDepth)
+				delete(ca.spotWsPublicBBOSymbols, items[i].Symbol)
 			}
+			send = (event == "sub" && !wasDepth) || (event != "sub" && wasDepth)
 		}
 		if !send {
 			continue
@@ -145,9 +126,6 @@ func (ca *Caex) SpotWsPublicUnsubscribe(channels []string) {
 }
 func (ca *Caex) SpotWsPublicTickerPoolPut(v any) {
 	wsPublicTickerPool.Put(v)
-}
-func (ca *Caex) SpotWsPublicOrderBook5PoolPut(v any) {
-	wsPublicOrderBook5Pool.Put(v)
 }
 func (ca *Caex) SpotWsPublicBBOPoolPut(v any) {
 	wsPublicBBOPool.Put(v)
@@ -283,7 +261,6 @@ func (ca *Caex) spotWsHandleDepth(msg *CaexWsDepthMsg, ch chan<- any) {
 		}
 		ca.spotWsPublicConnMtx.Lock()
 		bboSub := ca.spotWsPublicBBOSymbols[symbol]
-		depthSub := ca.spotWsPublicDepthSymbols[symbol]
 		ca.spotWsPublicConnMtx.Unlock()
 		if bboSub && ca.spotWsBboAllow(symbol) {
 			bbo := wsPublicBBOPool.Get().(*BestBidAsk)
@@ -294,21 +271,6 @@ func (ca *Caex) spotWsHandleDepth(msg *CaexWsDepthMsg, ch chan<- any) {
 			bbo.AskPrice = v.Asks[0][0]
 			bbo.AskQty = v.Asks[0][1]
 			ch <- bbo
-		}
-		if depthSub {
-			obd := wsPublicOrderBook5Pool.Get().(*OrderBookDepth)
-			obd.Symbol = symbol
-			obd.Level = 5
-			obd.Time = v.Time
-			obd.Bids = obd.Bids[:0]
-			obd.Asks = obd.Asks[:0]
-			for j := 0; j < len(v.Bids) && j < 5; j++ {
-				obd.Bids = append(obd.Bids, Ticker{Price: v.Bids[j][0], Quantity: v.Bids[j][1]})
-			}
-			for j := 0; j < len(v.Asks) && j < 5; j++ {
-				obd.Asks = append(obd.Asks, Ticker{Price: v.Asks[j][0], Quantity: v.Asks[j][1]})
-			}
-			ch <- obd
 		}
 	}
 }

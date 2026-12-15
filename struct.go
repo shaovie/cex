@@ -32,24 +32,15 @@ func (m WsRawJSON) MarshalJSON() ([]byte, error) {
 }
 
 var (
-	wsPublicTickerPool     *sync.Pool
-	wsPublicOrderBook5Pool *sync.Pool
-	wsPublicDepthPool      *sync.Pool
-	wsPublicBBOPool        *sync.Pool
-	wsPublicTradePool      *sync.Pool
+	wsPublicTickerPool *sync.Pool
+	wsPublicDepthPool  *sync.Pool
+	wsPublicBBOPool    *sync.Pool
+	wsPublicTradePool  *sync.Pool
 )
 
 func init() {
 	wsPublicTickerPool = &sync.Pool{
 		New: func() any { return &Pub24hTicker{} },
-	}
-	wsPublicOrderBook5Pool = &sync.Pool{
-		New: func() any {
-			return &OrderBookDepth{
-				Bids: make([]Ticker, 0, 5),
-				Asks: make([]Ticker, 0, 5),
-			}
-		},
 	}
 	wsPublicDepthPool = &sync.Pool{
 		New: func() any {

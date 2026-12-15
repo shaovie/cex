@@ -32,16 +32,14 @@ func testPubWs(cexObj cex.Exchanger, typ string) {
 	}
 	ilog.Rinfo("test load exchange rule: %v", len(arr) > 0)
 	allSymbols := strings.Join(arr, ",")
-	cexObj.FuturesWsPublicSubscribe([]string{"ticker@" + allSymbols,
-		"orderbook5@ETHUSDT,BTCUSDT", "orderbook5@SOLUSDT", "bbo@BTCUSDT"})
+	cexObj.FuturesWsPublicSubscribe([]string{"ticker@" + allSymbols, "bbo@BTCUSDT"})
 	go cexObj.FuturesWsPublicLoop(ch)
 	go func() {
 		time.Sleep(3 * time.Second)
-		cexObj.FuturesWsPublicUnsubscribe([]string{"orderbook5@BTCUSDT", "bbo@BTCUSDT"})
+		cexObj.FuturesWsPublicUnsubscribe([]string{"bbo@BTCUSDT"})
 	}()
 	ticker := time.NewTicker(time.Duration(99) * time.Millisecond)
 	defer ticker.Stop()
-	orderBookN := 0
 	tickerN := 0
 	bboN := 0
 	for {
@@ -52,13 +50,6 @@ func testPubWs(cexObj cex.Exchanger, typ string) {
 				return
 			}
 			switch val := v.(type) {
-			case *cex.OrderBookDepth:
-				if (orderBookN % 10) == 0 {
-					ilog.Rinfo("#%d, %s orderbook5 bids-1:%v ask-1:%v",
-						orderBookN, val.Symbol, val.Bids[0], val.Asks[0])
-				}
-				orderBookN += 1
-				cexObj.FuturesWsPublicOrderBook5PoolPut(val)
 			case *cex.BestBidAsk:
 				if (bboN % 10) == 0 {
 					ilog.Rinfo("#%d, %s diff:%d bbo bids:%s,%s ask:%s,%s",

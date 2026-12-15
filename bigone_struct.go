@@ -30,8 +30,6 @@ type BigoneSpotWsPubMsg struct {
 		Msg  string `json:"message"`
 	} `json:"error"`
 
-	DepthSnap   WsRawJSON `json:"depthSnapshot"`
-	DepthUpdate WsRawJSON `json:"depthUpdate"`
 	BBOSnap     WsRawJSON `json:"bookTickerSnapshot"`
 	BBOUpdate   WsRawJSON `json:"bookTickerUpdate"`
 	TradeSnap   WsRawJSON `json:"tradesSnapshot"`
@@ -69,28 +67,12 @@ type BigoneSpotWsAccountUpdate struct {
 func (v *BigoneSpotWsPubMsg) reset() {
 	v.Err.Code = 0
 	v.Err.Msg = ""
-	v.DepthSnap = nil
-	v.DepthUpdate = nil
 	v.BBOSnap = nil
 	v.BBOUpdate = nil
 	v.TradeSnap = nil
 	v.TradeUpdate = nil
 }
 
-type BigoneSpotOrderBookItem struct {
-	Price decimal.Decimal `json:"price"`
-	Qty   string          `json:"amount"`
-}
-type BigoneSpotOrderBookDepth struct {
-	Symbol string                    `json:"market"`
-	Bids   []BigoneSpotOrderBookItem `json:"bids"`
-	Asks   []BigoneSpotOrderBookItem `json:"asks"`
-}
-type BigoneSpotOrderBook struct {
-	Depth    BigoneSpotOrderBookDepth `json:"depth"`
-	ChangeId string                   `json:"changeId,omitempty"`
-	PrevId   string                   `json:"prevId,omitempty"`
-}
 type BigoneSpotWsPrivMsg struct {
 	Err struct {
 		Code int    `json:"code"`

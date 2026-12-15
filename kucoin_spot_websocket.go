@@ -108,9 +108,6 @@ func (kc *Kucoin) SpotWsPublicUnsubscribe(channels []string) {
 func (kc *Kucoin) SpotWsPublicTickerPoolPut(v any) {
 	wsPublicTickerPool.Put(v)
 }
-func (kc *Kucoin) SpotWsPublicOrderBook5PoolPut(v any) {
-	wsPublicOrderBook5Pool.Put(v)
-}
 func (kc *Kucoin) SpotWsPublicBBOPoolPut(v any) {
 	wsPublicBBOPool.Put(v)
 }

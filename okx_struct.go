@@ -4,14 +4,6 @@ import (
 	"github.com/shopspring/decimal"
 )
 
-type OkxOrderBook struct {
-	Time string               `json:"ts,omitempty"`
-	Bids [][2]decimal.Decimal `json:"bids,omitempty"` // 只解析前2个成员
-	Asks [][2]decimal.Decimal `json:"asks,omitempty"`
-}
-type OkxOrderBooks struct {
-	Data []OkxOrderBook `json:"data,omitempty"`
-}
 type OkxWsPubMsg struct {
 	Arg struct {
 		Channel string `json:"channel,omitempty"`

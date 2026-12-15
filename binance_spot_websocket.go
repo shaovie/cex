@@ -20,11 +20,11 @@ import (
 )
 
 var (
-	bnSpotWsPrivMsgPool              sync.Pool
-	bnSpotWsPublicOrderBookInnerPool sync.Pool
-	bnSpotWsPublicBBOInnerPool       sync.Pool
-	bnSpotWsPublicTickerInnerPool    sync.Pool
-	bnSpotWsPublicTradeInnerPool     sync.Pool
+	bnSpotWsPrivMsgPool           sync.Pool
+	bnSpotWsPublicDepthInnerPool  sync.Pool
+	bnSpotWsPublicBBOInnerPool    sync.Pool
+	bnSpotWsPublicTickerInnerPool sync.Pool
+	bnSpotWsPublicTradeInnerPool  sync.Pool
 )
 
 func init() {
@@ -33,12 +33,9 @@ func init() {
 			return &BnSpotWsPrivMsg{}
 		},
 	}
-	bnSpotWsPublicOrderBookInnerPool = sync.Pool{
+	bnSpotWsPublicDepthInnerPool = sync.Pool{
 		New: func() any {
-			return &BinanceSpotOrderBook{
-				Bids: make([][2]decimal.Decimal, 0, 5),
-				Asks: make([][2]decimal.Decimal, 0, 5),
-			}
+			return &BinanceSpotDepth{}
 		},
 	}
 	bnSpotWsPublicBBOInnerPool = sync.Pool{
@@ -92,6 +89,26 @@ func (bn *Binance) SpotWsPublicSubscribe(channels []string) {
 func (bn *Binance) SpotWsPublicUnsubscribe(channels []string) {
 	bn.spotWsPublicStream("UNSUBSCRIBE", channels)
 }
+func bnSpotDepthLevel(depth int) int {
+	if depth <= 5 {
+		return 5
+	}
+	if depth <= 10 {
+		return 10
+	}
+	return 20
+}
+func (bn *Binance) convSpotWsSymbol(symbol string) string {
+	if std, ok := bn.spotWsPublicSymbolMap[symbol]; ok {
+		return std
+	}
+	std := strings.ToUpper(symbol)
+	if bn.spotWsPublicSymbolMap == nil {
+		bn.spotWsPublicSymbolMap = make(map[string]string, 128)
+	}
+	bn.spotWsPublicSymbolMap[symbol] = std
+	return std
+}
 func (bn *Binance) spotWsPublicStream(t string, channels []string) {
 	if len(channels) == 0 {
 		return
@@ -103,12 +120,22 @@ func (bn *Binance) spotWsPublicStream(t string, channels []string) {
 	}
 	for _, c := range channels {
 		arr := strings.Split(c, "@")
-		if arr[0] == "orderbook5" {
-			if len(arr) > 1 && len(arr[1]) > 0 {
-				symbolArr := strings.SplitSeq(arr[1], ",")
-				for sym := range symbolArr {
-					arg.Params = append(arg.Params, strings.ToLower(sym)+"@depth5@100ms")
+		if arr[0] == "depth" || strings.HasPrefix(arr[0], "depth.") {
+			if len(arr) < 2 || len(arr[1]) == 0 {
+				continue
+			}
+			level := 5
+			if strings.HasPrefix(arr[0], "depth.") {
+				n, err := strconv.Atoi(strings.TrimPrefix(arr[0], "depth."))
+				if err != nil {
+					continue
 				}
+				level = bnSpotDepthLevel(n)
+			}
+			symbolArr := strings.SplitSeq(arr[1], ",")
+			for sym := range symbolArr {
+				stream := strings.ToLower(sym) + "@depth" + strconv.Itoa(level) + "@100ms"
+				arg.Params = append(arg.Params, stream)
 			}
 		} else if arr[0] == "bbo" {
 			if len(arr) > 1 && len(arr[1]) > 0 {
@@ -143,8 +170,8 @@ func (bn *Binance) spotWsPublicStream(t string, channels []string) {
 func (bn *Binance) SpotWsPublicTickerPoolPut(v any) {
 	wsPublicTickerPool.Put(v)
 }
-func (bn *Binance) SpotWsPublicOrderBook5PoolPut(v any) {
-	wsPublicOrderBook5Pool.Put(v)
+func (bn *Binance) SpotWsPublicDepthPoolPut(v any) {
+	wsPublicDepthPool.Put(v)
 }
 func (bn *Binance) SpotWsPublicBBOPoolPut(v any) {
 	wsPublicBBOPool.Put(v)
@@ -205,8 +232,10 @@ func (bn *Binance) SpotWsPublicLoop(ch chan<- any) {
 		l = len(msg.Stream)
 		if l > 11 && msg.Stream[l-11:l] == "@bookTicker" {
 			bn.spotWsHandleBBO(msg.Data, ch)
-		} else if l > 13 && msg.Stream[l-13:l] == "@depth5@100ms" {
-			bn.spotWsHandleOrderBook5(strings.ToUpper(msg.Stream[0:l-13]), msg.Data, ch)
+		} else if strings.Contains(msg.Stream, "@depth") && strings.HasSuffix(msg.Stream, "@100ms") {
+			if i := strings.IndexByte(msg.Stream, '@'); i > 0 {
+				bn.spotWsHandleDepth(bn.convSpotWsSymbol(msg.Stream[:i]), msg.Data, ch)
+			}
 		} else if l > 11 && msg.Stream[l-11:l] == "@miniTicker" {
 			bn.spotWsHandle24hTickers(msg.Data, ch)
 		} else if l > 9 && msg.Stream[l-9:l] == "@aggTrade" {
@@ -234,31 +263,29 @@ func (bn *Binance) SpotWsPublicClose() {
 	bn.spotWsPublicClosed = true
 	bn.spotWsPublicConn.Close()
 }
-func (bn *Binance) spotWsHandleOrderBook5(symbol string, data []byte, ch chan<- any) {
-	depth := bnSpotWsPublicOrderBookInnerPool.Get().(*BinanceSpotOrderBook)
-	defer bnSpotWsPublicOrderBookInnerPool.Put(depth)
+func (bn *Binance) spotWsHandleDepth(symbol string, data []byte, ch chan<- any) {
+	depth := bnSpotWsPublicDepthInnerPool.Get().(*BinanceSpotDepth)
+	defer bnSpotWsPublicDepthInnerPool.Put(depth)
 	depth.reset()
-	if err := easyjson.Unmarshal(data, depth); err == nil {
-		if len(depth.Bids) != len(depth.Asks) || len(depth.Bids) == 0 {
-			ilog.Error(bn.Name() + " spot.ws.public " + symbol + " orderbook5 exception")
-			return
-		}
-		obd := wsPublicOrderBook5Pool.Get().(*OrderBookDepth)
-		obd.Symbol = symbol
-		obd.Level = len(depth.Bids)
-		obd.Time = 0 // 币安不提供
-		obd.Bids = obd.Bids[:0]
-		obd.Asks = obd.Asks[:0]
-		for i, v := range depth.Bids {
-			bTk := Ticker{Price: v[0], Quantity: v[1]}
-			obd.Bids = append(obd.Bids, bTk)
-
-			v2 := depth.Asks[i]
-			aTk := Ticker{Price: v2[0], Quantity: v2[1]}
-			obd.Asks = append(obd.Asks, aTk)
-		}
-		ch <- obd
+	if err := easyjson.Unmarshal(data, depth); err != nil || depth.LastUpdateId == 0 {
+		return
 	}
+	ret := wsPublicDepthPool.Get().(*Depth)
+	ret.Snap = true
+	ret.Symbol = symbol
+	ret.Time = 0
+	ret.FirstSeq = 0
+	ret.Seq = depth.LastUpdateId
+	ret.PrevSeq = 0
+	ret.Bids = ret.Bids[:0]
+	ret.Asks = ret.Asks[:0]
+	for _, v := range depth.Bids {
+		ret.Bids = append(ret.Bids, DepthLevel{Price: v[0], Qty: v[1]})
+	}
+	for _, v := range depth.Asks {
+		ret.Asks = append(ret.Asks, DepthLevel{Price: v[0], Qty: v[1]})
+	}
+	ch <- ret
 }
 func (bn *Binance) spotWsHandleBBO(data []byte, ch chan<- any) {
 	bbo := bnSpotWsPublicBBOInnerPool.Get().(*BinanceSpotBBO)

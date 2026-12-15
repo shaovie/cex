@@ -19,8 +19,7 @@ import (
 )
 
 var (
-	bnFuturesWsPrivMsgPool              sync.Pool
-	bnFuturesWsPublicOrderBookInnerPool sync.Pool
+	bnFuturesWsPrivMsgPool           sync.Pool
 	bnFuturesWsPublicTickerInnerPool    sync.Pool
 	bnFuturesWsPublicBBOInnerPool       sync.Pool
 )
@@ -29,14 +28,6 @@ func init() {
 	bnFuturesWsPrivMsgPool = sync.Pool{
 		New: func() any {
 			return &BnFuturesWsPrivMsg{}
-		},
-	}
-	bnFuturesWsPublicOrderBookInnerPool = sync.Pool{
-		New: func() any {
-			return &BinanceFuturesOrderBook{
-				Bids: make([][2]decimal.Decimal, 0, 5),
-				Asks: make([][2]decimal.Decimal, 0, 5),
-			}
 		},
 	}
 	bnFuturesWsPublicTickerInnerPool = sync.Pool{
@@ -92,17 +83,7 @@ func (bn *Binance) FuturesWsPublicSubscribe(channels []string) {
 	arg.Id = "sub-" + gutils.RandomStr(12)
 	for _, c := range channels {
 		arr := strings.Split(c, "@")
-		if arr[0] == "orderbook5" {
-			if len(arr) > 1 && len(arr[1]) > 0 {
-				symbolArr := strings.SplitSeq(arr[1], ",")
-				for sym := range symbolArr {
-					if bn.futuresWsPublicTyp == "CM" {
-						sym += "_PERP"
-					}
-					arg.Params = append(arg.Params, strings.ToLower(sym)+"@depth5@100ms")
-				}
-			}
-		} else if arr[0] == "bbo" {
+		if arr[0] == "bbo" {
 			if len(arr) > 1 && len(arr[1]) > 0 {
 				symbolArr := strings.SplitSeq(arr[1], ",")
 				for sym := range symbolArr {
@@ -139,17 +120,7 @@ func (bn *Binance) FuturesWsPublicUnsubscribe(channels []string) {
 	arg.Id = "sub-" + gutils.RandomStr(12)
 	for _, c := range channels {
 		arr := strings.Split(c, "@")
-		if arr[0] == "orderbook5" {
-			if len(arr) > 1 && len(arr[1]) > 0 {
-				symbolArr := strings.SplitSeq(arr[1], ",")
-				for sym := range symbolArr {
-					if bn.futuresWsPublicTyp == "CM" {
-						sym += "_PERP"
-					}
-					arg.Params = append(arg.Params, strings.ToLower(sym)+"@depth5@100ms")
-				}
-			}
-		} else if arr[0] == "bbo" {
+		if arr[0] == "bbo" {
 			if len(arr) > 1 && len(arr[1]) > 0 {
 				symbolArr := strings.SplitSeq(arr[1], ",")
 				for sym := range symbolArr {
@@ -180,9 +151,6 @@ func (bn *Binance) FuturesWsPublicUnsubscribe(channels []string) {
 }
 func (bn *Binance) FuturesWsPublicTickerPoolPut(v any) {
 	wsPublicTickerPool.Put(v)
-}
-func (bn *Binance) FuturesWsPublicOrderBook5PoolPut(v any) {
-	wsPublicOrderBook5Pool.Put(v)
 }
 func (bn *Binance) FuturesWsPublicBBOPoolPut(v any) {
 	wsPublicBBOPool.Put(v)
@@ -238,9 +206,7 @@ func (bn *Binance) FuturesWsPublicLoop(ch chan<- any) {
 			goto END
 		}
 		l = len(msg.Stream)
-		if l > 13 && msg.Stream[l-13:l] == "@depth5@100ms" {
-			bn.futuresWsHandleOrderBook5(msg.Data, ch)
-		} else if l > 11 && msg.Stream[l-11:l] == "@bookTicker" {
+		if l > 11 && msg.Stream[l-11:l] == "@bookTicker" {
 			bn.futuresWsHandleBBO(msg.Data, ch)
 		} else if l > 11 && msg.Stream[l-11:l] == "@miniTicker" {
 			bn.futuresWsHandle24hTickers(msg.Data, ch)
@@ -266,36 +232,6 @@ func (bn *Binance) FuturesWsPublicClose() {
 	}
 	bn.futuresWsPublicClosed = true
 	bn.futuresWsPublicConn.Close()
-}
-func (bn *Binance) futuresWsHandleOrderBook5(data []byte, ch chan<- any) {
-	depth := bnFuturesWsPublicOrderBookInnerPool.Get().(*BinanceFuturesOrderBook)
-	defer bnFuturesWsPublicOrderBookInnerPool.Put(depth)
-	depth.reset()
-	if err := easyjson.Unmarshal(data, depth); err == nil {
-		if len(depth.Bids) != len(depth.Asks) || len(depth.Bids) == 0 {
-			ilog.Error(bn.Name() + " futures.ws.public " + depth.Symbol + " orderbook5 exception")
-			return
-		}
-		obd := wsPublicOrderBook5Pool.Get().(*OrderBookDepth)
-		if bn.futuresWsPublicTyp == "CM" {
-			obd.Symbol = strings.ReplaceAll(depth.Symbol, "_PERP", "")
-		} else {
-			obd.Symbol = depth.Symbol
-		}
-		obd.Level = len(depth.Bids)
-		obd.Time = depth.Time
-		obd.Bids = obd.Bids[:0]
-		obd.Asks = obd.Asks[:0]
-		for i, v := range depth.Bids {
-			bTk := Ticker{Price: v[0], Quantity: v[1]}
-			obd.Bids = append(obd.Bids, bTk)
-
-			v2 := depth.Asks[i]
-			aTk := Ticker{Price: v2[0], Quantity: v2[1]}
-			obd.Asks = append(obd.Asks, aTk)
-		}
-		ch <- obd
-	}
 }
 func (bn *Binance) futuresWsHandleBBO(data []byte, ch chan<- any) {
 	bbo := bnFuturesWsPublicBBOInnerPool.Get().(*BinanceFuturesBBO)

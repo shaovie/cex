@@ -12,7 +12,6 @@ import (
 	"sync"
 	"time"
 
-	"github.com/emirpasic/gods/v2/maps/treemap"
 	"github.com/gorilla/websocket"
 	"github.com/mailru/easyjson"
 	"github.com/shopspring/decimal"
@@ -87,19 +86,7 @@ func (bo *Bigone) spotWsPublicStream(event string, channels []string) {
 	}
 	for _, c := range channels {
 		arr := strings.Split(c, "@")
-		if arr[0] == "orderbook5" {
-			if len(arr) < 2 || len(arr[1]) == 0 {
-				continue
-			}
-			symbolArr := strings.SplitSeq(arr[1], ",")
-			for sym := range symbolArr {
-				if symbol := bo.getSpotSymbol(sym); symbol != "" {
-					req := fmt.Sprintf(`{"requestId":"%s","`+event+`MarketDepthRequest":{"market":"%s"}}`,
-						gutils.RandomStr(8), symbol)
-					bo.spotWsPublicWrite(req)
-				}
-			}
-		} else if arr[0] == "bbo" {
+		if arr[0] == "bbo" {
 			if len(arr) < 2 || len(arr[1]) == 0 {
 				continue
 			}
@@ -132,9 +119,6 @@ func (bo *Bigone) spotWsPublicWrite(req string) {
 }
 func (bo *Bigone) SpotWsPublicTickerPoolPut(v any) {
 	wsPublicTickerPool.Put(v)
-}
-func (bo *Bigone) SpotWsPublicOrderBook5PoolPut(v any) {
-	wsPublicOrderBook5Pool.Put(v)
 }
 func (bo *Bigone) SpotWsPublicBBOPoolPut(v any) {
 	wsPublicBBOPool.Put(v)
@@ -188,15 +172,7 @@ func (bo *Bigone) SpotWsPublicLoop(ch chan<- any) {
 			goto END
 		}
 
-		if msg.DepthSnap != nil {
-			if symbol, ok := bo.spotWsHandleOrderBookSnap(msg.DepthSnap); ok {
-				bo.spotWsHandleOrderBook5(symbol, ch)
-			}
-		} else if msg.DepthUpdate != nil {
-			if symbol, ok := bo.spotWsHandleOrderBookUpdate(msg.DepthUpdate); ok {
-				bo.spotWsHandleOrderBook5(symbol, ch)
-			}
-		} else if msg.BBOSnap != nil {
+		if msg.BBOSnap != nil {
 			bo.spotWsHandleBBO(msg.BBOSnap, ch)
 		} else if msg.BBOUpdate != nil {
 			bo.spotWsHandleBBO(msg.BBOUpdate, ch)
@@ -226,102 +202,6 @@ func (bo *Bigone) SpotWsPublicClose() {
 	}
 	bo.spotWsPublicClosed = true
 	bo.spotWsPublicConn.Close()
-}
-func (bo *Bigone) spotWsHandleOrderBookSnap(data []byte) (string, bool) {
-	depth := bo.spotWsPublicOrderBookInnerPool.Get().(*BigoneSpotOrderBook)
-	defer bo.spotWsPublicOrderBookInnerPool.Put(depth)
-	depth.Depth.Bids = depth.Depth.Bids[:0]
-	depth.Depth.Asks = depth.Depth.Asks[:0]
-	if err := easyjson.Unmarshal(data, depth); err == nil {
-		symbol := bo.convSymbol(bo.spotWsPublicSymbolMap, depth.Depth.Symbol)
-		bo.spotWsOrderBookSeqId[symbol] = depth.ChangeId
-		bids := treemap.NewWith[decimal.Decimal, string](func(a, b decimal.Decimal) int {
-			return b.Compare(a) // desc
-		})
-		asks := treemap.NewWith[decimal.Decimal, string](func(a, b decimal.Decimal) int {
-			return a.Compare(b) // asc
-		})
-		for _, item := range depth.Depth.Bids {
-			if item.Qty != "0" {
-				bids.Put(item.Price, item.Qty)
-			}
-		}
-		bo.spotWsOrderBookBids[symbol] = bids
-		for _, item := range depth.Depth.Asks {
-			if item.Qty != "0" {
-				asks.Put(item.Price, item.Qty)
-			}
-		}
-		bo.spotWsOrderBookAsks[symbol] = asks
-		return symbol, true
-	}
-	return "", false
-}
-func (bo *Bigone) spotWsHandleOrderBookUpdate(data []byte) (string, bool) {
-	depth := bo.spotWsPublicOrderBookInnerPool.Get().(*BigoneSpotOrderBook)
-	defer bo.spotWsPublicOrderBookInnerPool.Put(depth)
-	depth.Depth.Bids = depth.Depth.Bids[:0]
-	depth.Depth.Asks = depth.Depth.Asks[:0]
-	if err := easyjson.Unmarshal(data, depth); err == nil {
-		symbol := bo.convSymbol(bo.spotWsPublicSymbolMap, depth.Depth.Symbol)
-		if depth.PrevId != bo.spotWsOrderBookSeqId[symbol] {
-			ilog.Error(bo.Name() + " spot.ws.public orderbook seq error!")
-			return "", false
-		}
-		bo.spotWsOrderBookSeqId[symbol] = depth.ChangeId
-		bids := bo.spotWsOrderBookBids[symbol]
-		asks := bo.spotWsOrderBookAsks[symbol]
-		if bids == nil || asks == nil {
-			return "", false
-		}
-		for _, item := range depth.Depth.Bids {
-			if item.Qty == "0" {
-				bids.Remove(item.Price)
-			} else {
-				bids.Put(item.Price, item.Qty)
-			}
-		}
-		bo.spotWsOrderBookBids[symbol] = bids
-		for _, item := range depth.Depth.Asks {
-			if item.Qty == "0" {
-				asks.Remove(item.Price)
-			} else {
-				asks.Put(item.Price, item.Qty)
-			}
-		}
-		bo.spotWsOrderBookAsks[symbol] = asks
-		return symbol, true
-	}
-	return "", false
-}
-func (bo *Bigone) spotWsHandleOrderBook5(symbol string, ch chan<- any) {
-	bids := bo.spotWsOrderBookBids[symbol]
-	asks := bo.spotWsOrderBookAsks[symbol]
-	if bids.Size() < 5 || asks.Size() < 5 {
-		return
-	}
-	obd := wsPublicOrderBook5Pool.Get().(*OrderBookDepth)
-	obd.Symbol = symbol
-	obd.Level = 5
-	obd.Time = 0 // bigone 不提供
-	obd.Bids = obd.Bids[:0]
-	obd.Asks = obd.Asks[:0]
-
-	it := bids.Iterator()
-	for range 5 {
-		it.Next()
-		val, _ := decimal.NewFromString(it.Value())
-		tk := Ticker{Price: it.Key(), Quantity: val}
-		obd.Bids = append(obd.Bids, tk)
-	}
-	it = asks.Iterator()
-	for range 5 {
-		it.Next()
-		val, _ := decimal.NewFromString(it.Value())
-		tk := Ticker{Price: it.Key(), Quantity: val}
-		obd.Asks = append(obd.Asks, tk)
-	}
-	ch <- obd
 }
 func (bo *Bigone) spotWsHandleBBO(data []byte, ch chan<- any) {
 	bbo := boSpotWsPublicBBOInnerPool.Get().(*BigoneSpotBBO)

@@ -59,18 +59,6 @@ func mcPbU64(b []byte) uint64 {
 	return v
 }
 
-// mcPbPriceQty 解析 {"price":"x","quantity":"y"} 这类2字段结构
-func mcPbPriceQty(b []byte) (price, qty string) {
-	mcPbEach(b, func(num, wire int, val []byte) {
-		if num == 1 {
-			price = string(val)
-		} else if num == 2 {
-			qty = string(val)
-		}
-	})
-	return
-}
-
 // mcPbDeal 解析 PublicAggreDealsV3ApiItem: 1 price 2 quantity 4 time
 func mcPbDeal(b []byte) (price, qty string, tm int64) {
 	mcPbEach(b, func(num, wire int, val []byte) {

@@ -14,6 +14,18 @@ func (bn *Binance) SpotSupported() bool {
 	return true
 }
 func (bn *Binance) SpotClientOrderIdLen() int { return 30 } // 没有明确说明
+func (bn *Binance) SpotWsPublicDepthMode() SpotDepthMode {
+	return SpotDepthWsSnapshot
+}
+func (bn *Binance) SpotWsPublicDepthFilter(lastSeq int64, depth *Depth) DepthFilterAction {
+	if depth == nil || depth.Seq == 0 {
+		return DepthSkip
+	}
+	if depth.Snap {
+		return DepthAccept
+	}
+	return DepthResync
+}
 func (bn *Binance) SpotServerTime() (int64, error) {
 	url := bnSpotEndpoint + "/api/v3/time"
 	_, resp, err := bn.Get(url, bnApiDeadline, nil)
@@ -191,6 +203,56 @@ func (bn *Binance) SpotGetOrderBook(symbol string, depth int64) (*OrderBookDepth
 		obd.Asks = append(obd.Asks, Ticker{Price: v[0], Quantity: v[1]})
 	}
 	return obd, nil
+}
+func (bn *Binance) SpotGetDepth(symbol string, depth int64) (*Depth, error) {
+	if depth <= 0 {
+		depth = 100
+	}
+	if depth > 5000 {
+		depth = 5000
+	} else if depth > 1000 {
+		depth = 5000
+	} else if depth > 500 {
+		depth = 1000
+	} else if depth > 100 {
+		depth = 500
+	}
+	url := bnSpotEndpoint + "/api/v3/depth?symbol=" + symbol +
+		"&limit=" + strconv.FormatInt(depth, 10)
+	_, resp, err := bn.Get(url, bnApiDeadline, nil)
+	if err != nil {
+		return nil, errors.New(bn.Name() + " net error! " + err.Error())
+	}
+	recv := struct {
+		Code         int         `json:"code"`
+		Msg          string      `json:"msg"`
+		LastUpdateId int64       `json:"lastUpdateId"`
+		Bids         [][2]string `json:"bids"`
+		Asks         [][2]string `json:"asks"`
+	}{}
+	if err = json.Unmarshal(resp, &recv); err != nil {
+		return nil, errors.New(bn.Name() + " unmarshal error! " + err.Error())
+	}
+	if recv.Code != 0 {
+		return nil, errors.New(bn.Name() + ": " + recv.Msg)
+	}
+	if recv.LastUpdateId == 0 || len(recv.Bids) == 0 || len(recv.Asks) == 0 {
+		return nil, errors.New(bn.Name() + " resp empty!")
+	}
+	ret := &Depth{
+		Snap:   true,
+		Symbol: symbol,
+		Seq:    recv.LastUpdateId,
+		Bids:   make([]DepthLevel, 0, len(recv.Bids)),
+		Asks:   make([]DepthLevel, 0, len(recv.Asks)),
+	}
+	for _, v := range recv.Bids {
+		ret.Bids = append(ret.Bids, DepthLevel{Price: v[0], Qty: v[1]})
+	}
+	for _, v := range recv.Asks {
+		ret.Asks = append(ret.Asks, DepthLevel{Price: v[0], Qty: v[1]})
+	}
+	return ret, nil
 }
 func (bn *Binance) SpotGetAllAssets() (map[string]*SpotAsset, error) {
 	url := bnSpotEndpoint + "/api/v3/account?" + bn.httpQuerySign("")

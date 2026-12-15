@@ -74,7 +74,6 @@ func (us *Unsupported) SpotWsPublicOpen() error                      { return er
 func (us *Unsupported) SpotWsPublicSubscribe(channels []string)      {}
 func (us *Unsupported) SpotWsPublicUnsubscribe(channels []string)    {}
 func (us *Unsupported) SpotWsPublicTickerPoolPut(v any)              {}
-func (us *Unsupported) SpotWsPublicOrderBook5PoolPut(v any)          {}
 func (us *Unsupported) SpotWsPublicDepthPoolPut(v any)               {}
 func (us *Unsupported) SpotWsPublicBBOPoolPut(v any)                 {}
 func (us *Unsupported) SpotWsPublicTradePoolPut(v any)               {}
@@ -209,7 +208,6 @@ func (us *Unsupported) FuturesWsPublicOpen(typ string) error         { return er
 func (us *Unsupported) FuturesWsPublicSubscribe(channels []string)   {}
 func (us *Unsupported) FuturesWsPublicUnsubscribe(channels []string) {}
 func (us *Unsupported) FuturesWsPublicTickerPoolPut(v any)           {}
-func (us *Unsupported) FuturesWsPublicOrderBook5PoolPut(v any)       {}
 func (us *Unsupported) FuturesWsPublicBBOPoolPut(v any)              {}
 func (us *Unsupported) FuturesWsPublicLoop(ch chan<- any)            {}
 func (us *Unsupported) FuturesWsPublicClose()                        {}

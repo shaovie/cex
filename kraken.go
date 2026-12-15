@@ -12,9 +12,7 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/emirpasic/gods/v2/maps/treemap"
 	"github.com/gorilla/websocket"
-	"github.com/shopspring/decimal"
 )
 
 type Kraken struct {
@@ -33,10 +31,6 @@ type Kraken struct {
 	spotWsPublicConnMtx          sync.Mutex
 	spotWsPublicClosed           bool
 	spotWsPublicClosedMtx        sync.RWMutex
-	spotWsOrderBookBids          map[string]*treemap.Map[decimal.Decimal, decimal.Decimal]
-	spotWsOrderBookAsks          map[string]*treemap.Map[decimal.Decimal, decimal.Decimal]
-	spotWsOrderBookSeqId         map[string]int64
-	spotWsOrderBookBid1Ask1Cache BestBidAsk
 	spotWsOrderCachedInfo        map[string]*KrakenCachedOrder
 
 	// 交易所符号 -> 标准符号缓存(BTC/USDT -> BTCUSDT)
@@ -115,9 +109,6 @@ func (kk *Kraken) Init() error {
 	kk.spotWsPrivateToken = ""
 	kk.spotWsPrivatePongTime = 0
 	kk.spotWsPrivateExpectedPongTime = 0
-	kk.spotWsOrderBookBids = make(map[string]*treemap.Map[decimal.Decimal, decimal.Decimal], 512)
-	kk.spotWsOrderBookAsks = make(map[string]*treemap.Map[decimal.Decimal, decimal.Decimal], 512)
-	kk.spotWsOrderBookSeqId = make(map[string]int64, 16)
 	kk.spotWsOrderCachedInfo = make(map[string]*KrakenCachedOrder, 16)
 	if kk.spotWsPublicSymbolMap == nil {
 		kk.spotWsPublicSymbolMap = make(map[string]string, 128)
