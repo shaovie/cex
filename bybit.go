@@ -1,10 +1,12 @@
 package cex
 
 import (
+	"context"
 	"crypto/hmac"
 	"crypto/sha256"
 	"encoding/hex"
 	"fmt"
+	"net"
 	"strconv"
 	"sync"
 	"time"
@@ -35,6 +37,11 @@ type Bybit struct {
 	spotWsPrivateClosedMtx sync.RWMutex
 
 	// futures websocket
+	futuresWsPublicConn      *websocket.Conn
+	futuresWsPublicConnMtx   sync.Mutex
+	futuresWsPublicClosed    bool
+	futuresWsPublicClosedMtx sync.RWMutex
+
 	futuresWsPrivateConn      *websocket.Conn
 	futuresWsPrivateConnMtx   sync.Mutex
 	futuresWsPrivateClosed    bool
@@ -42,7 +49,7 @@ type Bybit struct {
 }
 
 type BbSubscribeArg struct {
-	Id   string   `json:"req_id"`
+	Id   string   `json:"req_id,omitempty"`
 	Op   string   `json:"op"`
 	Args []string `json:"args,omitempty"`
 }
@@ -101,6 +108,7 @@ func (bb *Bybit) Init() error {
 	bb.resetBboThrottle()
 	bb.spotWsPublicClosed = true
 	bb.spotWsPrivateClosed = true
+	bb.futuresWsPublicClosed = true
 	bb.futuresWsPrivateClosed = true
 	return nil
 }
@@ -122,49 +130,87 @@ func (bb *Bybit) sign(params string) string {
 func (bb *Bybit) wsSign(expires int64) string {
 	return bb.sign(fmt.Sprintf("GET/realtime%d", expires))
 }
+func (bb *Bybit) newWsDialer() websocket.Dialer {
+	dialer := websocket.Dialer{
+		EnableCompression: false, // 不压缩，性能会更好
+		HandshakeTimeout:  2 * time.Second,
+	}
+	if bb.localIP != "" {
+		localAddr := &net.TCPAddr{
+			IP:   net.ParseIP(bb.localIP),
+			Port: 0,
+		}
+		dialer.NetDialContext = func(ctx context.Context, network, addr string) (net.Conn, error) {
+			d := net.Dialer{
+				LocalAddr: localAddr,
+				Timeout:   2 * time.Second,
+			}
+			return d.DialContext(ctx, network, addr)
+		}
+	}
+	return dialer
+}
 func (bb *Bybit) toStdSide(side string) string {
-	if side == "Buy" {
+	switch side {
+	case "Buy":
 		return "BUY"
-	} else if side == "Sell" {
+	case "Sell":
 		return "SELL"
 	}
 	return ""
 }
 func (bb *Bybit) fromStdSide(side string) string {
-	if side == "BUY" {
+	switch side {
+	case "BUY":
 		return "Buy"
-	} else if side == "SELL" {
+	case "SELL":
 		return "Sell"
 	}
 	return ""
 }
 func (bb *Bybit) toStdOrderType(orderType string) string {
-	if orderType == "Limit" {
+	switch orderType {
+	case "Limit":
 		return "LIMIT"
-	} else if orderType == "Market" {
+	case "Market":
 		return "MARKET"
 	}
 	return ""
 }
 func (bb *Bybit) fromStdOrderType(orderType string) string {
-	if orderType == "LIMIT" {
+	switch orderType {
+	case "LIMIT":
 		return "Limit"
-	} else if orderType == "MARKET" {
+	case "MARKET":
 		return "Market"
 	}
 	return ""
 }
+func (bb *Bybit) fromStdTimeInForce(timeInForce string) string {
+	switch timeInForce {
+	case "", "GTC":
+		return "GTC"
+	case "IOC":
+		return "IOC"
+	case "FOK":
+		return "FOK"
+	case "GTX", "PostOnly":
+		return "PostOnly"
+	}
+	return ""
+}
 func (bb *Bybit) toStdOrderStatus(status string) string {
-	if status == "New" {
+	switch status {
+	case "New", "Untriggered", "Triggered", "Created":
 		return "NEW"
-	} else if status == "Rejected" {
-		return "REJECTED"
-	} else if status == "PartiallyFilled" {
+	case "PartiallyFilled":
 		return "PARTIALLY_FILLED"
-	} else if status == "Filled" {
+	case "Filled":
 		return "FILLED"
-	} else if status == "Cancelled" {
+	case "Cancelled", "PartiallyFilledCanceled", "Deactivated":
 		return "CANCELED"
+	case "Rejected":
+		return "REJECTED"
 	}
 	return ""
 }
@@ -175,13 +221,14 @@ func (bb *Bybit) fromStdCategory(v string) string {
 	return "linear"
 }
 func (bb *Bybit) toStdWithdrawStatus(v string) string {
-	if v == "SecurityCheck" || v == "Pending" || v == "BlockchainConfirmed" {
+	switch v {
+	case "SecurityCheck", "Pending", "BlockchainConfirmed":
 		return "PENDING"
-	} else if v == "success" {
+	case "success":
 		return "COMPLETED"
-	} else if v == "Reject" || v == "Fail" {
+	case "Reject", "Fail":
 		return "FAILED"
-	} else if v == "CancelByUser" {
+	case "CancelByUser":
 		return "CANCELED"
 	}
 	return ""

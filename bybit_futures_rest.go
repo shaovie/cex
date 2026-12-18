@@ -3,12 +3,248 @@ package cex
 import (
 	"encoding/json/v2"
 	"errors"
-	"fmt"
+	"net/url"
+	"sort"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/shopspring/decimal"
 )
+
+type bybitFuturesOrder struct {
+	Category     string            `json:"category"`
+	Symbol       string            `json:"symbol"`
+	OrderId      string            `json:"orderId"`
+	OrderLinkId  string            `json:"orderLinkId"`
+	Price        string            `json:"price"`
+	Qty          string            `json:"qty"`
+	OrderType    string            `json:"orderType"`
+	TimeInForce  string            `json:"timeInForce"`
+	Side         string            `json:"side"`
+	CumExecQty   string            `json:"cumExecQty"`
+	CumExecValue string            `json:"cumExecValue"`
+	AvgPrice     string            `json:"avgPrice"`
+	CumExecFee   string            `json:"cumExecFee"`
+	ClosedPnl    string            `json:"closedPnl"`
+	FeeCurrency  string            `json:"feeCurrency"`
+	OrderStatus  string            `json:"orderStatus"`
+	CreatedTime  string            `json:"createdTime"`
+	UpdatedTime  string            `json:"updatedTime"`
+	CumFeeDetail map[string]string `json:"cumFeeDetail"`
+}
+
+type bybitFuturesPosition struct {
+	Category      string `json:"category"`
+	Symbol        string `json:"symbol"`
+	Side          string `json:"side"`
+	PositionIdx   int    `json:"positionIdx"`
+	AvgPrice      string `json:"avgPrice"`
+	EntryPrice    string `json:"entryPrice"`
+	Leverage      string `json:"leverage"`
+	LiqPrice      string `json:"liqPrice"`
+	Size          string `json:"size"`
+	PositionValue string `json:"positionValue"`
+	UnrealisedPnl string `json:"unrealisedPnl"`
+	UpdatedTime   string `json:"updatedTime"`
+}
+
+func (bb *Bybit) futuresGet(path, query string) ([]byte, error) {
+	link := bbUniEndpoint + path
+	if query != "" {
+		link += "?" + query
+	}
+	_, resp, err := bb.Get(link, bbApiDeadline, bb.buildHeaders(query, ""))
+	if err != nil {
+		return nil, errors.New(bb.Name() + " net error! " + err.Error())
+	}
+	return resp, nil
+}
+
+func (bb *Bybit) futuresPost(path string, payload any) ([]byte, error) {
+	body, err := json.Marshal(payload)
+	if err != nil {
+		return nil, errors.New(bb.Name() + " marshal error! " + err.Error())
+	}
+	_, resp, err := bb.Post(bbUniEndpoint+path, body, bbApiDeadline,
+		bb.buildHeaders("", string(body)))
+	if err != nil {
+		return nil, errors.New(bb.Name() + " net error! " + err.Error())
+	}
+	return resp, nil
+}
+
+func (bb *Bybit) getFuturesOrderList(path, query string) ([]bybitFuturesOrder, string, error) {
+	resp, err := bb.futuresGet(path, query)
+	if err != nil {
+		return nil, "", err
+	}
+	recv := struct {
+		Code   int    `json:"retCode"`
+		Msg    string `json:"retMsg"`
+		Result struct {
+			List           []bybitFuturesOrder `json:"list"`
+			NextPageCursor string              `json:"nextPageCursor"`
+		} `json:"result"`
+	}{}
+	if err = json.Unmarshal(resp, &recv); err != nil {
+		return nil, "", errors.New(bb.Name() + " unmarshal error! " + err.Error())
+	}
+	if recv.Code != 0 {
+		return nil, "", errors.New(bb.Name() + ": " + recv.Msg)
+	}
+	return recv.Result.List, recv.Result.NextPageCursor, nil
+}
+
+func (bb *Bybit) futuresFee(o *bybitFuturesOrder, category string) (string, decimal.Decimal) {
+	if len(o.CumFeeDetail) > 0 {
+		keys := make([]string, 0, len(o.CumFeeDetail))
+		for k, v := range o.CumFeeDetail {
+			fee, _ := decimal.NewFromString(v)
+			if !fee.IsZero() {
+				keys = append(keys, k)
+			}
+		}
+		sort.Strings(keys)
+		for _, preferred := range []string{"USDT", "USDC"} {
+			if v, ok := o.CumFeeDetail[preferred]; ok {
+				fee, _ := decimal.NewFromString(v)
+				if !fee.IsZero() {
+					return preferred, fee.Abs().Neg()
+				}
+			}
+		}
+		if len(keys) > 0 {
+			fee, _ := decimal.NewFromString(o.CumFeeDetail[keys[0]])
+			return keys[0], fee.Abs().Neg()
+		}
+	}
+	fee, _ := decimal.NewFromString(o.CumExecFee)
+	if fee.IsZero() {
+		return "", decimal.Zero
+	}
+	asset := strings.ToUpper(o.FeeCurrency)
+	if asset == "" && category == "linear" {
+		asset = "USDT"
+		if strings.HasSuffix(strings.ToUpper(o.Symbol), "USDC") {
+			asset = "USDC"
+		}
+	}
+	return asset, fee.Abs().Neg()
+}
+
+func (bb *Bybit) toStdFuturesPosition(o *bybitFuturesPosition) *FuturesPosition {
+	side := bb.toStdSide(o.Side)
+	mode := 0               // 单向持仓
+	if o.PositionIdx == 1 { // 双向持仓
+		mode, side = 1, "BUY"
+	} else if o.PositionIdx == 2 { // 双向持仓
+		mode, side = 1, "SELL"
+	}
+	entryPrice, _ := decimal.NewFromString(o.EntryPrice)
+	liqPrice, _ := decimal.NewFromString(o.LiqPrice)
+	positionQty, _ := decimal.NewFromString(o.Size)
+	unrealisedPnl, _ := decimal.NewFromString(o.UnrealisedPnl)
+	leverage, _ := decimal.NewFromString(o.Leverage)
+	utime, _ := strconv.ParseInt(o.UpdatedTime, 10, 64)
+	return &FuturesPosition{
+		Mode:             mode,
+		Symbol:           o.Symbol,
+		Side:             side,
+		PositionQty:      positionQty.Abs(),
+		EntryPrice:       entryPrice,
+		LiqPrice:         liqPrice,
+		UnRealizedProfit: unrealisedPnl,
+		Leverage:         leverage,
+		UTime:            utime,
+	}
+}
+
+func (bb *Bybit) toStdFuturesOrder(o *bybitFuturesOrder, category string) *FuturesOrder {
+	if category == "" {
+		category = o.Category
+	}
+	feeAsset, feeQty := bb.futuresFee(o, category)
+	price, _ := decimal.NewFromString(o.Price)
+	qty, _ := decimal.NewFromString(o.Qty)
+	filledQty, _ := decimal.NewFromString(o.CumExecQty)
+	filledAmt, _ := decimal.NewFromString(o.CumExecValue)
+	avgPrice, _ := decimal.NewFromString(o.AvgPrice)
+	realizedProfit, _ := decimal.NewFromString(o.ClosedPnl)
+	ctime, _ := strconv.ParseInt(o.CreatedTime, 10, 64)
+	utime, _ := strconv.ParseInt(o.UpdatedTime, 10, 64)
+	return &FuturesOrder{
+		Symbol:         o.Symbol,
+		OrderId:        o.OrderId,
+		ClientId:       o.OrderLinkId,
+		Price:          price,
+		Qty:            qty,
+		FilledQty:      filledQty,
+		FilledAmt:      filledAmt,
+		AvgPrice:       avgPrice,
+		Status:         bb.toStdOrderStatus(o.OrderStatus),
+		Type:           bb.toStdOrderType(o.OrderType),
+		Side:           bb.toStdSide(o.Side),
+		FeeAsset:       feeAsset,
+		FeeQty:         feeQty,
+		RealizedProfit: realizedProfit,
+		CTime:          ctime,
+		UTime:          utime,
+	}
+}
+
+func (bb *Bybit) futuresOrderParams(symbol, cltId string, price, qty decimal.Decimal,
+	side, orderType, timeInForce, positionMode string,
+	reduceOnly int) (map[string]any, error) {
+	if !qty.IsPositive() {
+		return nil, errors.New(bb.Name() + " qty must be positive! " + qty.String())
+	}
+	sideS := bb.fromStdSide(side)
+	if sideS == "" {
+		return nil, errors.New(bb.Name() + " invalid side! " + side)
+	}
+	orderTypeS := bb.fromStdOrderType(orderType)
+	if orderTypeS == "" {
+		return nil, errors.New(bb.Name() + " not support order type! " + orderType)
+	}
+	positionIdx := -1
+	switch positionMode {
+	case "", "BOTH":
+		positionIdx = 0
+	case "LONG":
+		positionIdx = 1
+	case "SHORT":
+		positionIdx = 2
+	default:
+		return nil, errors.New(bb.Name() + " invalid position mode! " + positionMode)
+	}
+	params := map[string]any{
+		"symbol":      symbol,
+		"side":        sideS,
+		"orderType":   orderTypeS,
+		"orderFilter": "Order",
+		"qty":         qty.String(),
+		"positionIdx": positionIdx,
+	}
+	if cltId != "" {
+		params["orderLinkId"] = cltId
+	}
+	if orderType == "LIMIT" {
+		if !price.IsPositive() {
+			return nil, errors.New(bb.Name() + " limit price invalid! " + price.String())
+		}
+		tif := bb.fromStdTimeInForce(timeInForce)
+		if tif == "" {
+			return nil, errors.New(bb.Name() + " invalid timeInForce! " + timeInForce)
+		}
+		params["price"] = price.String()
+		params["timeInForce"] = tif
+	}
+	if reduceOnly == 1 && positionIdx == 0 {
+		params["reduceOnly"] = true
+	}
+	return params, nil
+}
 
 func (bb *Bybit) FuturesSupported(typ string) bool {
 	if typ == "UM" || typ == "CM" {
@@ -26,8 +262,8 @@ func (bb *Bybit) FuturesQtyToSize(typ, symbol string, qty decimal.Decimal) decim
 	return qty
 }
 func (bb *Bybit) FuturesLoadAllPairRule(typ string) (map[string]*FuturesExchangePairRule, error) {
-	typ = bb.fromStdCategory(typ)
-	url := bbUniEndpoint + "/v5/market/instruments-info?category=" + typ + "&limit=1000"
+	stdTyp := typ
+	category := bb.fromStdCategory(typ)
 	type instrumentsResp struct {
 		Code   int    `json:"retCode,omitempty"`
 		Msg    string `json:"retMsg,omitempty"`
@@ -56,10 +292,13 @@ func (bb *Bybit) FuturesLoadAllPairRule(typ string) (map[string]*FuturesExchange
 	now := time.Now().Unix()
 	cursor, lastCursor := "", ""
 	for {
-		link := url
+		q := url.Values{}
+		q.Set("category", category)
+		q.Set("limit", "1000")
 		if cursor != "" {
-			link += "&cursor=" + cursor
+			q.Set("cursor", cursor)
 		}
+		link := bbUniEndpoint + "/v5/market/instruments-info?" + q.Encode()
 		_, resp, err := bb.Get(link, bbApiDeadline, nil)
 		if err != nil {
 			return nil, errors.New(bb.Name() + " net error! " + err.Error())
@@ -77,6 +316,7 @@ func (bb *Bybit) FuturesLoadAllPairRule(typ string) (map[string]*FuturesExchange
 			}
 
 			ep := &FuturesExchangePairRule{
+				Typ:           stdTyp,
 				Symbol:        pair.Symbol,
 				Base:          pair.Base,
 				Quote:         pair.Quote,
@@ -100,9 +340,12 @@ func (bb *Bybit) FuturesLoadAllPairRule(typ string) (map[string]*FuturesExchange
 	return all, nil
 }
 func (bb *Bybit) FuturesGetBBO(typ, symbol string) (BestBidAsk, error) {
-	typ = bb.fromStdCategory(typ)
-	url := bbUniEndpoint + "/v5/market/tickers?category=" + typ + "&symbol=" + symbol
-	_, resp, err := bb.Get(url, bbApiDeadline, nil)
+	category := bb.fromStdCategory(typ)
+	q := url.Values{}
+	q.Set("category", category)
+	q.Set("symbol", symbol)
+	link := bbUniEndpoint + "/v5/market/tickers?" + q.Encode()
+	_, resp, err := bb.Get(link, bbApiDeadline, nil)
 	if err != nil {
 		return BestBidAsk{}, errors.New(bb.Name() + " net error! " + err.Error())
 	}
@@ -122,25 +365,30 @@ func (bb *Bybit) FuturesGetBBO(typ, symbol string) (BestBidAsk, error) {
 	if err = json.Unmarshal(resp, &ret); err != nil {
 		return BestBidAsk{}, errors.New(bb.Name() + " Unmarshal err! " + err.Error())
 	}
+	if ret.Code != 0 {
+		return BestBidAsk{}, errors.New(bb.Name() + ": " + ret.Msg)
+	}
 	if len(ret.Result.List) == 0 {
 		return BestBidAsk{}, errors.New(bb.Name() + " resp empty")
 	}
 	bbo := &(ret.Result.List[0])
 	return BestBidAsk{
 		Symbol:   symbol,
+		Time:     ret.Time,
 		BidPrice: bbo.BidPrice,
 		BidQty:   bbo.BidQty,
 		AskPrice: bbo.AskPrice,
 		AskQty:   bbo.AskQty,
 	}, nil
 }
+
 func (bb *Bybit) FuturesGetOrderBook(typ, symbol string, depth int64) (*OrderBookDepth, error) {
-	typ = bb.fromStdCategory(typ)
-	url := bbUniEndpoint + "/v5/market/orderbook?category=" + typ + "&symbol=" + symbol
+	category := bb.fromStdCategory(typ)
+	link := bbUniEndpoint + "/v5/market/orderbook?category=" + category + "&symbol=" + symbol
 	if depth > 0 {
-		url += "&limit=" + strconv.FormatInt(depth, 10)
+		link += "&limit=" + strconv.FormatInt(depth, 10)
 	}
-	_, resp, err := bb.Get(url, bbApiDeadline, nil)
+	_, resp, err := bb.Get(link, bbApiDeadline, nil)
 	if err != nil {
 		return nil, errors.New(bb.Name() + " net error! " + err.Error())
 	}
@@ -165,11 +413,14 @@ func (bb *Bybit) FuturesGetOrderBook(typ, symbol string, depth int64) (*OrderBoo
 	}
 
 	obd := &OrderBookDepth{
-		Symbol: ret.Result.Symbol,
+		Symbol: symbol,
 		Level:  int(depth),
 		Time:   ret.Result.Time,
 		Bids:   make([]Ticker, 0, len(ret.Result.Bids)),
 		Asks:   make([]Ticker, 0, len(ret.Result.Asks)),
+	}
+	if ret.Result.Symbol != "" {
+		obd.Symbol = ret.Result.Symbol
 	}
 	for _, v := range ret.Result.Bids {
 		obd.Bids = append(obd.Bids, Ticker{Price: v[0], Quantity: v[1]})
@@ -180,26 +431,25 @@ func (bb *Bybit) FuturesGetOrderBook(typ, symbol string, depth int64) (*OrderBoo
 	return obd, nil
 }
 func (bb *Bybit) FuturesGetAllAssets(typ string) (map[string]*FuturesAsset, error) {
-	query := "accountType=UNIFIED"
+	q := url.Values{}
+	q.Set("accountType", "UNIFIED")
 	if typ == "UM" {
-		query += "&coin=USDT"
+		q.Set("coin", "USDT")
 	}
-	url := bbUniEndpoint + "/v5/account/wallet-balance?" + query
-	_, resp, err := bb.Get(url, bbApiDeadline, bb.buildHeaders(query, ""))
+	resp, err := bb.futuresGet("/v5/account/wallet-balance", q.Encode())
 	if err != nil {
-		return nil, errors.New(bb.Name() + " net error! " + err.Error())
+		return nil, err
 	}
 	recv := struct {
-		Code   int    `json:"retCode,omitempty"`
-		Msg    string `json:"retMsg,omitempty"`
-		Time   int64  `json:"time,omitempty"`
+		Code   int    `json:"retCode"`
+		Msg    string `json:"retMsg"`
 		Result struct {
 			List []struct {
 				Coin []struct {
-					Avail  decimal.Decimal `json:"walletBalance"`
-					Symbol string          `json:"coin,omitempty"`
-				} `json:"coin,omitempty"`
-			} `json:"list,omitempty"`
+					Symbol  string          `json:"coin"`
+					Balance decimal.Decimal `json:"walletBalance"`
+				} `json:"coin"`
+			} `json:"list"`
 		} `json:"result"`
 	}{}
 	if err = json.Unmarshal(resp, &recv); err != nil {
@@ -218,10 +468,14 @@ func (bb *Bybit) FuturesGetAllAssets(typ string) (map[string]*FuturesAsset, erro
 			continue
 		}
 		for _, as := range v.Coin {
+			if as.Symbol == "" {
+				continue
+			}
 			assetsMap[as.Symbol] = &FuturesAsset{
-				Symbol: as.Symbol,
-				Avail:  as.Avail,
-				Total:  as.Avail,
+				Symbol:            as.Symbol,
+				Avail:             as.Balance,
+				Total:             as.Balance,
+				MaxWithdrawAmount: decimal.NewFromInt(-999999999),
 			}
 		}
 	}
@@ -230,33 +484,22 @@ func (bb *Bybit) FuturesGetAllAssets(typ string) (map[string]*FuturesAsset, erro
 func (bb *Bybit) FuturesPlaceOrder(typ, symbol, cltId string, /*BTCUSDT*/
 	price, qty decimal.Decimal, side, orderType, timeInForce, positionMode string,
 	tradeMode /*全仓:0/逐仓:1*/, reduceOnly int) (string, error) {
-	typ = bb.fromStdCategory(typ)
-	params := map[string]any{
-		"category":    typ,
-		"symbol":      symbol,
-		"side":        bb.fromStdSide(side),
-		"orderType":   bb.fromStdOrderType(orderType),
-		"orderFilter": "Order",
-		"qty":         qty.String(),
+	if tradeMode != 0 && tradeMode != 1 {
+		return "", errors.New(bb.Name() + " invalid trade mode! " + strconv.Itoa(tradeMode))
 	}
-	if cltId != "" {
-		params["orderLinkId"] = cltId
+	params, err := bb.futuresOrderParams(symbol, cltId, price, qty, side, orderType,
+		timeInForce, positionMode, reduceOnly)
+	if err != nil {
+		return "", err
 	}
-	if orderType == "LIMIT" {
-		params["price"] = price.String()
-		if timeInForce != "" {
-			params["timeInForce"] = timeInForce
-		}
+	params["category"] = bb.fromStdCategory(typ)
+	resp, err := bb.futuresPost("/v5/order/create", params)
+	if err != nil {
+		return "", err
 	}
-	if reduceOnly == 1 {
-		params["reduceOnly"] = true
-	}
-	body, _ := json.Marshal(params)
-	url := bbUniEndpoint + "/v5/order/create"
-	_, resp, err := bb.Post(url, body, bbApiDeadline, bb.buildHeaders("", string(body)))
 	recv := struct {
-		Code   int    `json:"retCode,omitempty"`
-		Msg    string `json:"retMsg,omitempty"`
+		Code   int    `json:"retCode"`
+		Msg    string `json:"retMsg"`
 		Result struct {
 			OrderId string `json:"orderId"`
 		} `json:"result"`
@@ -265,159 +508,185 @@ func (bb *Bybit) FuturesPlaceOrder(typ, symbol, cltId string, /*BTCUSDT*/
 		return "", errors.New(bb.Name() + " Unmarshal err! " + err.Error())
 	}
 	if recv.Code != 0 {
-		return "", errors.New(recv.Msg)
+		return "", errors.New(bb.Name() + ": " + recv.Msg)
+	}
+	if recv.Result.OrderId == "" {
+		return "", errors.New(bb.Name() + " orderId empty!")
 	}
 	return recv.Result.OrderId, nil
 }
+
+func (bb *Bybit) FuturesPlaceOrderMultipleSupported() bool {
+	return true
+}
+
+// FuturesPlaceOrderMultiple 批量下单: linear/inverse每批最多20单, 支持部分成功
+func (bb *Bybit) FuturesPlaceOrderMultiple(typ string, orders []FuturesPostOrder) ([]PostOrderResult, error) {
+	if len(orders) == 0 {
+		return nil, errors.New(bb.Name() + " orders empty!")
+	}
+	category := bb.fromStdCategory(typ)
+	reqs := make([]map[string]any, 0, len(orders))
+	for i := range orders {
+		o := &orders[i]
+		params, err := bb.futuresOrderParams(o.Symbol, o.ClientId, o.Price, o.Qty,
+			o.Side, o.Type, o.TimeInForce, o.PositionMode, o.ReduceOnly)
+		if err != nil {
+			return nil, err
+		}
+		reqs = append(reqs, params)
+	}
+
+	var res []PostOrderResult
+	for start := 0; start < len(reqs); start += 20 {
+		end := min(start+20, len(reqs))
+		resp, err := bb.futuresPost("/v5/order/create-batch", struct {
+			Category string           `json:"category"`
+			Request  []map[string]any `json:"request"`
+		}{
+			Category: category,
+			Request:  reqs[start:end],
+		})
+		if err != nil {
+			return res, err
+		}
+		recv := struct {
+			Code   int    `json:"retCode"`
+			Msg    string `json:"retMsg"`
+			Result struct {
+				List []struct {
+					OrderId     string `json:"orderId"`
+					OrderLinkId string `json:"orderLinkId"`
+				} `json:"list"`
+			} `json:"result"`
+			RetExtInfo struct {
+				List []struct {
+					Code int    `json:"code"`
+					Msg  string `json:"msg"`
+				} `json:"list"`
+			} `json:"retExtInfo"`
+		}{}
+		if err = json.Unmarshal(resp, &recv); err != nil {
+			return res, errors.New(bb.Name() + " batch order unmarshal fail! " + err.Error())
+		}
+		if recv.Code != 0 {
+			return res, errors.New(bb.Name() + ": " + recv.Msg)
+		}
+		success, failMsg := 0, ""
+		for i, v := range recv.Result.List {
+			if v.OrderId == "" {
+				if failMsg == "" && i < len(recv.RetExtInfo.List) &&
+					recv.RetExtInfo.List[i].Msg != "" {
+					failMsg = recv.RetExtInfo.List[i].Msg
+				}
+				continue
+			}
+			clientId := v.OrderLinkId
+			if clientId == "" && start+i < len(orders) {
+				clientId = orders[start+i].ClientId
+			}
+			res = append(res, PostOrderResult{
+				ClientId: clientId,
+				OrderId:  v.OrderId,
+			})
+			success++
+		}
+		if success == 0 {
+			if failMsg == "" && len(recv.RetExtInfo.List) > 0 {
+				failMsg = recv.RetExtInfo.List[0].Msg
+			}
+			if failMsg == "" {
+				failMsg = "all fail"
+			}
+			return res, errors.New(bb.Name() + " batch order all fail! " + failMsg)
+		}
+	}
+	return res, nil
+}
+
 func (bb *Bybit) FuturesGetOrder(typ, symbol, orderId, cltId string) (*FuturesOrder, error) {
-	typ = bb.fromStdCategory(typ)
-	query := "category=" + typ + "&symbol=" + symbol
+	category := bb.fromStdCategory(typ)
+	q := url.Values{}
+	q.Set("category", category)
+	q.Set("symbol", symbol)
 	if orderId != "" {
-		query += "&orderId=" + orderId
+		q.Set("orderId", orderId)
 	} else if cltId != "" {
-		query += "&orderLinkId=" + cltId
+		q.Set("orderLinkId", cltId)
 	} else {
 		return nil, errors.New(bb.Name() + " orderId or cltId empty!")
 	}
-	url := bbUniEndpoint + "/v5/order/realtime?" + query
-	_, resp, err := bb.Get(url, bbApiDeadline, bb.buildHeaders(query, ""))
-	if err != nil {
-		return nil, errors.New(bb.Name() + " net error! " + err.Error())
-	}
-	recv := struct {
-		Code   int    `json:"retCode,omitempty"`
-		Msg    string `json:"retMsg,omitempty"`
-		Result struct {
-			List []struct {
-				Symbol       string            `json:"symbol,omitempty"` // BTCUSDT
-				OrderId      string            `json:"orderId,omitempty"`
-				ClientId     string            `json:"orderLinkId,omitempty"`
-				Price        decimal.Decimal   `json:"price"`
-				Quantity     decimal.Decimal   `json:"qty"`                   // 用户设置的原始订单数量
-				Type         string            `json:"orderType,omitempty"`   // LIMIT/MARKET
-				TimeInForce  string            `json:"timeInForce,omitempty"` // GTC/FOK/IOC
-				Side         string            `json:"side,omitempty"`
-				ExecutedQty  decimal.Decimal   `json:"cumExecQty"`   // 交易的订单数量
-				CummQuoteQty decimal.Decimal   `json:"cumExecValue"` // 累计交易的金额
-				AvgPrice     decimal.Decimal   `json:"avgPrice"`
-				FeeQty       decimal.Decimal   `json:"cumExecFee"`
-				Status       string            `json:"orderStatus,omitempty"`
-				Time         string            `json:"createdTime,omitempty"`
-				UTime        string            `json:"updatedTime,omitempty"`
-				FeeDetail    map[string]string `json:"cumFeeDetail,omitempty"`
-			} `json:"list,omitempty"`
-		} `json:"result"`
-	}{}
-	if err = json.Unmarshal(resp, &recv); err != nil {
-		return nil, errors.New(bb.Name() + " unmarshal error! " + err.Error())
-	}
-	if recv.Code != 0 {
-		return nil, errors.New(bb.Name() + ": " + recv.Msg)
-	}
-	if len(recv.Result.List) == 0 {
-		return nil, errors.New(bb.Name() + " resp empty")
-	}
-	order := recv.Result.List[0]
-	o := &FuturesOrder{
-		Symbol:    order.Symbol,
-		OrderId:   order.OrderId,
-		ClientId:  order.ClientId,
-		Price:     order.Price,
-		Qty:       order.Quantity,
-		FilledQty: order.ExecutedQty,
-		FilledAmt: order.CummQuoteQty,
-		Status:    bb.toStdOrderStatus(order.Status),
-		Type:      bb.toStdOrderType(order.Type),
-		Side:      bb.toStdSide(order.Side),
-	}
-	o.CTime, _ = strconv.ParseInt(order.Time, 10, 64)
-	o.UTime, _ = strconv.ParseInt(order.UTime, 10, 64)
-	if typ == "inverse" {
-		o.AvgPrice = order.AvgPrice
-		for k, v := range order.FeeDetail {
-			o.FeeAsset = k
-			o.FeeQty, _ = decimal.NewFromString(v)
-			break
+	query := q.Encode()
+	var firstErr error
+	for _, path := range []string{"/v5/order/realtime", "/v5/order/history"} {
+		list, _, err := bb.getFuturesOrderList(path, query)
+		if err != nil {
+			if firstErr == nil {
+				firstErr = err
+			}
+			continue
 		}
-	} else {
-		o.FeeAsset = "USDT"
-		o.FeeQty = order.FeeQty
+		if len(list) > 0 {
+			return bb.toStdFuturesOrder(&list[0], category), nil
+		}
 	}
-	return o, nil
+	if firstErr != nil {
+		return nil, firstErr
+	}
+	return nil, errors.New(bb.Name() + " order not found!")
 }
 func (bb *Bybit) FuturesGetOpenOrders(typ, symbol string) ([]*FuturesOrder, error) {
-	typ = bb.fromStdCategory(typ)
-	query := "limit=50&category=" + typ
+	category := bb.fromStdCategory(typ)
+	q := url.Values{}
+	q.Set("category", category)
+	q.Set("limit", "50")
 	if symbol != "" {
-		query += "&symbol=" + symbol
-	} else if typ == "linear" {
-		query += "&settleCoin=USDT"
+		q.Set("symbol", symbol)
+	} else if category == "linear" {
+		q.Set("settleCoin", "USDT")
 	}
-	url := bbUniEndpoint + "/v5/order/realtime?" + query
-	_, resp, err := bb.Get(url, bbApiDeadline, bb.buildHeaders(query, ""))
-	if err != nil {
-		return nil, errors.New(bb.Name() + " net error! " + err.Error())
-	}
-	recv := struct {
-		Code   int    `json:"retCode,omitempty"`
-		Msg    string `json:"retMsg,omitempty"`
-		Result struct {
-			List []struct {
-				Symbol       string            `json:"symbol,omitempty"` // BTCUSDT
-				OrderId      string            `json:"orderId,omitempty"`
-				ClientId     string            `json:"orderLinkId,omitempty"`
-				Price        decimal.Decimal   `json:"price"`
-				Quantity     decimal.Decimal   `json:"qty"`                   // 用户设置的原始订单数量
-				Type         string            `json:"orderType,omitempty"`   // LIMIT/MARKET
-				TimeInForce  string            `json:"timeInForce,omitempty"` // GTC/FOK/IOC
-				Side         string            `json:"side,omitempty"`
-				ExecutedQty  decimal.Decimal   `json:"cumExecQty"`   // 交易的订单数量
-				CummQuoteQty decimal.Decimal   `json:"cumExecValue"` // 累计交易的金额
-				AvgPrice     decimal.Decimal   `json:"avgPrice"`
-				FeeQty       decimal.Decimal   `json:"cumExecFee"`
-				Status       string            `json:"orderStatus,omitempty"`
-				Time         string            `json:"createdTime,omitempty"`
-				UTime        string            `json:"updatedTime,omitempty"`
-				FeeDetail    map[string]string `json:"cumFeeDetail,omitempty"`
-			} `json:"list,omitempty"`
-		} `json:"result"`
-	}{}
-	if err = json.Unmarshal(resp, &recv); err != nil {
-		return nil, errors.New(bb.Name() + " unmarshal error! " + err.Error())
-	}
-	if recv.Code != 0 {
-		return nil, errors.New(bb.Name() + ": " + recv.Msg)
-	}
-	oL := make([]*FuturesOrder, 0, len(recv.Result.List))
-	for _, order := range recv.Result.List {
-		o := &FuturesOrder{
-			Symbol:    order.Symbol,
-			OrderId:   order.OrderId,
-			ClientId:  order.ClientId,
-			Price:     order.Price,
-			Qty:       order.Quantity,
-			FilledQty: order.ExecutedQty,
-			FilledAmt: order.CummQuoteQty,
-			Status:    bb.toStdOrderStatus(order.Status),
-			Type:      bb.toStdOrderType(order.Type),
-			Side:      bb.toStdSide(order.Side),
-		}
-		o.CTime, _ = strconv.ParseInt(order.Time, 10, 64)
-		o.UTime, _ = strconv.ParseInt(order.UTime, 10, 64)
-		if typ == "inverse" {
-			o.AvgPrice = order.AvgPrice
-			for k, v := range order.FeeDetail {
-				o.FeeAsset = k
-				o.FeeQty, _ = decimal.NewFromString(v)
-				break
-			}
+	oL := make([]*FuturesOrder, 0, 32)
+	cursor := ""
+	for {
+		if cursor == "" {
+			q.Del("cursor")
 		} else {
-			o.FeeAsset = "USDT"
-			o.FeeQty = order.FeeQty
+			q.Set("cursor", cursor)
 		}
-		oL = append(oL, o)
+		list, next, err := bb.getFuturesOrderList("/v5/order/realtime", q.Encode())
+		if err != nil {
+			return nil, err
+		}
+		for i := range list {
+			oL = append(oL, bb.toStdFuturesOrder(&list[i], category))
+		}
+		if next == "" || next == cursor {
+			break
+		}
+		cursor = next
 	}
 	return oL, nil
+}
+
+// FuturesGetFilledOrders 查已结束订单(全成/已撤/拒绝/失效), 返回最近一页
+func (bb *Bybit) FuturesGetFilledOrders(typ, symbol string) ([]*FuturesOrder, error) {
+	category := bb.fromStdCategory(typ)
+	q := url.Values{}
+	q.Set("category", category)
+	q.Set("limit", "50")
+	q.Set("orderStatus", "Filled,Cancelled,Rejected,Deactivated")
+	if symbol != "" {
+		q.Set("symbol", symbol)
+	}
+	list, _, err := bb.getFuturesOrderList("/v5/order/history", q.Encode())
+	if err != nil {
+		return nil, err
+	}
+	ret := make([]*FuturesOrder, 0, len(list))
+	for i := range list {
+		ret = append(ret, bb.toStdFuturesOrder(&list[i], category))
+	}
+	return ret, nil
 }
 func (bb *Bybit) FuturesCancelOrder(typ, symbol, orderId, cltId string) error {
 	typ = bb.fromStdCategory(typ)
@@ -433,12 +702,13 @@ func (bb *Bybit) FuturesCancelOrder(typ, symbol, orderId, cltId string) error {
 	} else {
 		return errors.New(bb.Name() + " orderId or cltId empty!")
 	}
-	body, _ := json.Marshal(params)
-	url := bbUniEndpoint + "/v5/order/cancel"
-	_, resp, err := bb.Post(url, body, bbApiDeadline, bb.buildHeaders("", string(body)))
+	resp, err := bb.futuresPost("/v5/order/cancel", params)
+	if err != nil {
+		return err
+	}
 	recv := struct {
-		Code   int    `json:"retCode,omitempty"`
-		Msg    string `json:"retMsg,omitempty"`
+		Code   int    `json:"retCode"`
+		Msg    string `json:"retMsg"`
 		Result struct {
 			OrderId string `json:"orderId"`
 		} `json:"result"`
@@ -447,159 +717,335 @@ func (bb *Bybit) FuturesCancelOrder(typ, symbol, orderId, cltId string) error {
 		return errors.New(bb.Name() + " Unmarshal err! " + err.Error())
 	}
 	if recv.Code != 0 {
-		return errors.New(recv.Msg)
+		return errors.New(bb.Name() + ": " + recv.Msg)
 	}
 	return nil
 }
+
+func (bb *Bybit) FuturesCancelOrderMultipleSupported() bool {
+	return true
+}
+
+// FuturesCancelOrderMultiple 批量撤单: linear/inverse每批最多20单, 支持部分成功
+func (bb *Bybit) FuturesCancelOrderMultiple(typ, symbol string, orderIds, cltIds []string) error {
+	if len(orderIds) == 0 && len(cltIds) == 0 {
+		return errors.New(bb.Name() + " orderIds or cltIds empty!")
+	}
+	category := bb.fromStdCategory(typ)
+	reqs := make([]map[string]any, 0, len(orderIds)+len(cltIds))
+	for _, id := range orderIds {
+		if id == "" {
+			continue
+		}
+		reqs = append(reqs, map[string]any{
+			"symbol":  symbol,
+			"orderId": id,
+		})
+	}
+	for _, cltId := range cltIds {
+		if cltId == "" {
+			continue
+		}
+		reqs = append(reqs, map[string]any{
+			"symbol":      symbol,
+			"orderLinkId": cltId,
+		})
+	}
+	if len(reqs) == 0 {
+		return errors.New(bb.Name() + " orderIds or cltIds empty!")
+	}
+	for start := 0; start < len(reqs); start += 20 {
+		end := min(start+20, len(reqs))
+		resp, err := bb.futuresPost("/v5/order/cancel-batch", struct {
+			Category string           `json:"category"`
+			Request  []map[string]any `json:"request"`
+		}{
+			Category: category,
+			Request:  reqs[start:end],
+		})
+		if err != nil {
+			return err
+		}
+		recv := struct {
+			Code   int    `json:"retCode"`
+			Msg    string `json:"retMsg"`
+			Result struct {
+				List []struct {
+					OrderId     string `json:"orderId"`
+					OrderLinkId string `json:"orderLinkId"`
+				} `json:"list"`
+			} `json:"result"`
+			RetExtInfo struct {
+				List []struct {
+					Code int    `json:"code"`
+					Msg  string `json:"msg"`
+				} `json:"list"`
+			} `json:"retExtInfo"`
+		}{}
+		if err = json.Unmarshal(resp, &recv); err != nil {
+			return errors.New(bb.Name() + " batch cancel unmarshal fail! " + err.Error())
+		}
+		if recv.Code != 0 {
+			return errors.New(bb.Name() + ": " + recv.Msg)
+		}
+		success, failMsg := 0, ""
+		if len(recv.RetExtInfo.List) > 0 {
+			for _, v := range recv.RetExtInfo.List {
+				if v.Code == 0 {
+					success++
+				} else if failMsg == "" {
+					failMsg = strconv.Itoa(v.Code) + " " + v.Msg
+				}
+			}
+		} else {
+			for _, v := range recv.Result.List {
+				if v.OrderId != "" {
+					success++
+				}
+			}
+		}
+		if success == 0 {
+			if failMsg == "" {
+				failMsg = "all fail"
+			}
+			return errors.New(bb.Name() + " batch cancel all fail! " + failMsg)
+		}
+	}
+	return nil
+}
+
 func (bb *Bybit) FuturesSwitchTradeMode(typ, symbol string, mode, leverage int) error {
-	typ = bb.fromStdCategory(typ)
-	leverageS := fmt.Sprintf("%d", leverage)
+	if mode != 0 && mode != 1 {
+		return errors.New(bb.Name() + " invalid trade mode! " + strconv.Itoa(mode))
+	}
+	if leverage < 1 {
+		return errors.New(bb.Name() + " invalid leverage! " + strconv.Itoa(leverage))
+	}
+	category := bb.fromStdCategory(typ)
+	leverageS := strconv.Itoa(leverage)
 	params := map[string]any{
-		"category":     typ,
+		"category":     category,
 		"symbol":       symbol,
 		"buyLeverage":  leverageS,
 		"sellLeverage": leverageS,
 	}
-	body, _ := json.Marshal(params)
-	url := bbUniEndpoint + "/v5/position/set-leverage"
-	_, resp, err := bb.Post(url, body, bbApiDeadline, bb.buildHeaders("", string(body)))
+	// Bybit统一账户的保证金模式由账户设置控制，这里设置交易对杠杆
+	resp, err := bb.futuresPost("/v5/position/set-leverage", params)
+	if err != nil {
+		return err
+	}
 	recv := struct {
-		Code int    `json:"retCode,omitempty"`
-		Msg  string `json:"retMsg,omitempty"`
+		Code int    `json:"retCode"`
+		Msg  string `json:"retMsg"`
 	}{}
 	if err = json.Unmarshal(resp, &recv); err != nil {
 		return errors.New(bb.Name() + " Unmarshal err! " + err.Error())
 	}
 	if recv.Code != 0 {
-		return errors.New(recv.Msg)
+		return errors.New(bb.Name() + ": " + recv.Msg)
 	}
 	return nil
 }
-func (bb *Bybit) FuturesGetAllPositionList(typ string) (map[string]*FuturesPosition, error) {
-	typ = bb.fromStdCategory(typ)
-	query := "limit=200&category=" + typ
-	if typ == "linear" {
-		query += "&settleCoin=USDT"
-	}
-	url := bbUniEndpoint + "/v5/position/list?" + query
-	_, resp, err := bb.Get(url, bbApiDeadline, bb.buildHeaders(query, ""))
-	recv := struct {
-		Code   int    `json:"retCode,omitempty"`
-		Msg    string `json:"retMsg,omitempty"`
-		Result struct {
-			List []struct {
-				Symbol     string          `json:"symbol"`
-				Side       string          `json:"side"`
-				EntryPrice decimal.Decimal `json:"avgPrice"`
-				Leverage   decimal.Decimal `json:"leverage"`
-				LiqPrice   decimal.Decimal `json:"liqPrice"`
-				//MarkPrice decimal.Decimal `json:"markPrice,omitempty"`
-				PositionQty   decimal.Decimal `json:"size"`
-				NotionalVal   decimal.Decimal `json:"positionValue"`
-				UnrealisedPnl decimal.Decimal `json:"unrealisedPnl"`
-				Time          int64           `json:"updateTime,omitempty"` // msec
-			} `json:"list,omitempty"`
-		} `json:"result"`
-	}{}
 
+func (bb *Bybit) FuturesSwitchPositionMode(typ string, mode int) error {
+	bybitMode := 0
+	if mode == 1 {
+		bybitMode = 3
+	} else if mode != 0 {
+		return errors.New(bb.Name() + " invalid position mode! " + strconv.Itoa(mode))
+	}
+	category := bb.fromStdCategory(typ)
+	if category != "linear" {
+		return errors.New(bb.Name() + " switch position mode needs symbol!")
+	}
+	params := map[string]any{
+		"category": category,
+		"coin":     "USDT",
+		"mode":     bybitMode,
+	}
+	resp, err := bb.futuresPost("/v5/position/switch-mode", params)
+	if err != nil {
+		return err
+	}
+	recv := struct {
+		Code int    `json:"retCode"`
+		Msg  string `json:"retMsg"`
+	}{}
 	if err = json.Unmarshal(resp, &recv); err != nil {
-		return nil, errors.New(bb.Name() + " unmarshal fail! " + err.Error())
+		return errors.New(bb.Name() + " Unmarshal err! " + err.Error())
 	}
 	if recv.Code != 0 {
-		return nil, errors.New(bb.Name() + ": " + recv.Msg)
+		return errors.New(bb.Name() + ": " + recv.Msg)
 	}
-	positionM := make(map[string]*FuturesPosition)
-	for _, v := range recv.Result.List {
-		side := bb.toStdSide(v.Side)
-		cp := FuturesPosition{
-			Symbol:           v.Symbol,
-			Side:             side,
-			PositionQty:      v.PositionQty,
-			EntryPrice:       v.EntryPrice,
-			UnRealizedProfit: v.UnrealisedPnl,
-			LiqPrice:         v.LiqPrice,
-			Leverage:         v.Leverage,
-			UTime:            v.Time,
-		}
-		positionM[cp.Symbol] = &cp
-	}
+	return nil
+}
 
+func (bb *Bybit) FuturesMaintMargin(typ, symbol string) ([]*FuturesLeverageBracket, error) {
+	category := bb.fromStdCategory(typ)
+	q := url.Values{}
+	q.Set("category", category)
+	if symbol != "" {
+		q.Set("symbol", symbol)
+	}
+	type riskLimit struct {
+		Id                int64  `json:"id"`
+		Symbol            string `json:"symbol"`
+		RiskLimitValue    string `json:"riskLimitValue"`
+		MaintenanceMargin string `json:"maintenanceMargin"`
+		InitialMargin     string `json:"initialMargin"`
+		MaxLeverage       string `json:"maxLeverage"`
+		MaintenanceDeduct string `json:"mmDeduction"`
+	}
+	var selected []riskLimit
+	firstSymbol := symbol
+	cursor := ""
+	for {
+		if cursor == "" {
+			q.Del("cursor")
+		} else {
+			q.Set("cursor", cursor)
+		}
+		link := bbUniEndpoint + "/v5/market/risk-limit?" + q.Encode()
+		_, resp, err := bb.Get(link, bbApiDeadline, nil)
+		if err != nil {
+			return nil, errors.New(bb.Name() + " net error! " + err.Error())
+		}
+		recv := struct {
+			Code   int    `json:"retCode"`
+			Msg    string `json:"retMsg"`
+			Result struct {
+				List           []riskLimit `json:"list"`
+				NextPageCursor string      `json:"nextPageCursor"`
+			} `json:"result"`
+		}{}
+		if err = json.Unmarshal(resp, &recv); err != nil {
+			return nil, errors.New(bb.Name() + " unmarshal fail! " + err.Error())
+		}
+		if recv.Code != 0 {
+			return nil, errors.New(bb.Name() + ": " + recv.Msg)
+		}
+		for _, v := range recv.Result.List {
+			if firstSymbol == "" {
+				firstSymbol = v.Symbol
+			}
+			if v.Symbol == firstSymbol {
+				selected = append(selected, v)
+			}
+		}
+		next := recv.Result.NextPageCursor
+		if symbol != "" || next == "" || next == cursor {
+			break
+		}
+		cursor = next
+	}
+	if len(selected) == 0 {
+		return nil, errors.New(bb.Name() + " resp empty")
+	}
+	sort.Slice(selected, func(i, j int) bool {
+		ci, _ := decimal.NewFromString(selected[i].RiskLimitValue)
+		cj, _ := decimal.NewFromString(selected[j].RiskLimitValue)
+		return ci.LessThan(cj)
+	})
+	ret := make([]*FuturesLeverageBracket, 0, len(selected))
+	prevCap := decimal.Zero
+	for i := range selected {
+		cap, _ := decimal.NewFromString(selected[i].RiskLimitValue)
+		maxLeverage, _ := decimal.NewFromString(selected[i].MaxLeverage)
+		maintMargin, _ := decimal.NewFromString(selected[i].MaintenanceMargin)
+		deduction, _ := decimal.NewFromString(selected[i].MaintenanceDeduct)
+		ret = append(ret, &FuturesLeverageBracket{
+			Bracket:          selected[i].Id,
+			InitialLeverage:  maxLeverage.IntPart(),
+			NotionalFloor:    prevCap,
+			NotionalCap:      cap,
+			MaintMarginRatio: maintMargin,
+			Cum:              deduction,
+		})
+		prevCap = cap
+	}
+	return ret, nil
+}
+
+func (bb *Bybit) getFuturesPositionRecords(category string) ([]bybitFuturesPosition, error) {
+	q := url.Values{}
+	q.Set("category", category)
+	q.Set("limit", "200")
+	if category == "linear" {
+		q.Set("settleCoin", "USDT")
+	}
+	var all []bybitFuturesPosition
+	cursor := ""
+	for {
+		if cursor == "" {
+			q.Del("cursor")
+		} else {
+			q.Set("cursor", cursor)
+		}
+		resp, err := bb.futuresGet("/v5/position/list", q.Encode())
+		if err != nil {
+			return nil, err
+		}
+		recv := struct {
+			Code   int    `json:"retCode"`
+			Msg    string `json:"retMsg"`
+			Result struct {
+				List           []bybitFuturesPosition `json:"list"`
+				NextPageCursor string                 `json:"nextPageCursor"`
+			} `json:"result"`
+		}{}
+		if err = json.Unmarshal(resp, &recv); err != nil {
+			return nil, errors.New(bb.Name() + " unmarshal fail! " + err.Error())
+		}
+		if recv.Code != 0 {
+			return nil, errors.New(bb.Name() + ": " + recv.Msg)
+		}
+		all = append(all, recv.Result.List...)
+		next := recv.Result.NextPageCursor
+		if next == "" || next == cursor {
+			break
+		}
+		cursor = next
+	}
+	return all, nil
+}
+
+func (bb *Bybit) FuturesGetAllPositionList(typ string) (map[string]*FuturesPosition, error) {
+	records, err := bb.getFuturesPositionRecords(bb.fromStdCategory(typ))
+	if err != nil {
+		return nil, err
+	}
+	positionM := make(map[string]*FuturesPosition, len(records))
+	for i := range records {
+		cp := bb.toStdFuturesPosition(&records[i])
+		if cp.Symbol == "" {
+			continue
+		}
+		if old := positionM[cp.Symbol]; old == nil || cp.PositionQty.GreaterThan(old.PositionQty) {
+			positionM[cp.Symbol] = cp
+		}
+	}
 	return positionM, nil
 }
+
 func (bb *Bybit) FuturesGetAllPositions(typ string) (map[string]*FuturesPositions, error) {
-	typ = bb.fromStdCategory(typ)
-	query := "limit=200&category=" + typ
-	if typ == "linear" {
-		query += "&settleCoin=USDT"
-	}
-	url := bbUniEndpoint + "/v5/position/list?" + query
-	_, resp, err := bb.Get(url, bbApiDeadline, bb.buildHeaders(query, ""))
+	records, err := bb.getFuturesPositionRecords(bb.fromStdCategory(typ))
 	if err != nil {
-		return nil, errors.New(bb.Name() + " net error! " + err.Error())
+		return nil, err
 	}
-	recv := struct {
-		Code   int    `json:"retCode,omitempty"`
-		Msg    string `json:"retMsg,omitempty"`
-		Result struct {
-			List []struct {
-				Symbol        string          `json:"symbol"`
-				Side          string          `json:"side"`
-				PositionIdx   int             `json:"positionIdx"` // 0单向,1双向Buy,2双向Sell
-				EntryPrice    decimal.Decimal `json:"avgPrice"`
-				Leverage      decimal.Decimal `json:"leverage"`
-				LiqPrice      decimal.Decimal `json:"liqPrice"`
-				PositionQty   decimal.Decimal `json:"size"`
-				UnrealisedPnl decimal.Decimal `json:"unrealisedPnl"`
-				Time          int64           `json:"updatedTime"` // msec
-			} `json:"list,omitempty"`
-		} `json:"result"`
-	}{}
-	if err = json.Unmarshal(resp, &recv); err != nil {
-		return nil, errors.New(bb.Name() + " unmarshal fail! " + err.Error())
-	}
-	if recv.Code != 0 {
-		return nil, errors.New(bb.Name() + ": " + recv.Msg)
-	}
-	positionM := make(map[string]*FuturesPositions)
-	for _, v := range recv.Result.List {
-		fp := positionM[v.Symbol]
+	positionM := make(map[string]*FuturesPositions, len(records))
+	for i := range records {
+		cp := bb.toStdFuturesPosition(&records[i])
+		if cp.Symbol == "" {
+			continue
+		}
+		fp := positionM[cp.Symbol]
 		if fp == nil {
 			fp = &FuturesPositions{
-				Symbol:   v.Symbol,
-				Leverage: v.Leverage,
+				Symbol: cp.Symbol,
 			}
+			positionM[cp.Symbol] = fp
 		}
-		if v.PositionIdx == 1 || v.PositionIdx == 2 { // 双向持仓
-			fp.Mode = 1
-			side := "SELL"
-			if v.PositionIdx == 1 {
-				side = "BUY"
-			}
-			pd := FuturesPositionsData{
-				Side:             side,
-				Qty:              v.PositionQty.Abs(),
-				EntryPrice:       v.EntryPrice,
-				LiqPrice:         v.LiqPrice,
-				UnRealizedProfit: v.UnrealisedPnl,
-				UTime:            v.Time,
-			}
-			if side == "BUY" {
-				fp.Buy = pd
-			} else {
-				fp.Sell = pd
-			}
-		} else { // 单向持仓
-			fp.Mode = 0
-			fp.Both = FuturesPositionsData{
-				Side:             bb.toStdSide(v.Side),
-				Qty:              v.PositionQty.Abs(),
-				EntryPrice:       v.EntryPrice,
-				LiqPrice:         v.LiqPrice,
-				UnRealizedProfit: v.UnrealisedPnl,
-				UTime:            v.Time,
-			}
-		}
-		positionM[v.Symbol] = fp
+		fp.Val(cp)
 	}
 	return positionM, nil
 }
