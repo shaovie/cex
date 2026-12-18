@@ -403,7 +403,6 @@ func (bfx *Bitfinex) getSpotClientId(cid int64) string {
 }
 
 func bfxCurrencyToStd(symbol string) string {
-	symbol = strings.ToUpper(strings.TrimSpace(symbol))
 	if symbol == "" {
 		return ""
 	}
@@ -433,7 +432,6 @@ func bfxCurrencyToStd(symbol string) string {
 }
 
 func bfxStdToCurrency(symbol string) string {
-	symbol = strings.ToUpper(strings.TrimSpace(symbol))
 	if symbol == "" {
 		return ""
 	}
@@ -469,8 +467,8 @@ func bfxUpdateCurrencyMap(rows [][]string) {
 		if len(row) < 2 || row[0] == "" || row[1] == "" {
 			continue
 		}
-		code := strings.ToUpper(row[0])
-		sym := strings.ToUpper(row[1])
+		code := row[0]
+		sym := strings.ToUpper(row[1]) // 接口会返回 USDt 等混合大小写
 		symMap[code] = sym
 		codeMap[sym] = code
 	}
@@ -481,7 +479,6 @@ func bfxUpdateCurrencyMap(rows [][]string) {
 }
 
 func (bfx *Bitfinex) getSpotSymbol(symbol string) string {
-	symbol = strings.ToUpper(strings.TrimSpace(symbol))
 	if symbol == "" {
 		return ""
 	}
@@ -532,7 +529,7 @@ func (bfx *Bitfinex) fromSpotSymbol(symbol string) string {
 			return bfxCurrencyToStd(strings.TrimSuffix(raw, quote)) + bfxCurrencyToStd(quote)
 		}
 	}
-	return strings.ToUpper(raw)
+	return raw
 }
 
 // convSymbol 交易所符号转标准符号, m为连接内缓存, 可为nil
@@ -553,53 +550,50 @@ func (bfx *Bitfinex) convSymbol(m map[string]string, symbol string) string {
 }
 
 func bfxToStdOrderType(orderType string) string {
-	u := strings.ToUpper(orderType)
-	if strings.Contains(u, "MARKET") {
+	if strings.Contains(orderType, "MARKET") {
 		return "MARKET"
 	}
-	if strings.Contains(u, "LIMIT") || strings.HasSuffix(u, "FOK") || strings.HasSuffix(u, "IOC") {
+	if strings.Contains(orderType, "LIMIT") || strings.HasSuffix(orderType, "FOK") ||
+		strings.HasSuffix(orderType, "IOC") {
 		return "LIMIT"
 	}
 	return ""
 }
 
 func bfxToStdTimeInForce(orderType string) string {
-	u := strings.ToUpper(orderType)
 	switch {
-	case strings.Contains(u, "FOK"):
+	case strings.Contains(orderType, "FOK"):
 		return "FOK"
-	case strings.Contains(u, "IOC"):
+	case strings.Contains(orderType, "IOC"):
 		return "IOC"
-	case strings.Contains(u, "LIMIT"):
+	case strings.Contains(orderType, "LIMIT"):
 		return "GTC"
 	}
 	return ""
 }
 
 func bfxToStdOrderStatus(status string) string {
-	u := strings.ToUpper(strings.TrimSpace(status))
 	switch {
-	case u == "ACTIVE" || u == "NEW":
+	case status == "ACTIVE" || status == "NEW":
 		return "NEW"
-	case strings.HasPrefix(u, "PARTIALLY FILLED"):
+	case strings.HasPrefix(status, "PARTIALLY FILLED"):
 		return "PARTIALLY_FILLED"
-	case strings.HasPrefix(u, "EXECUTED") || u == "FILLED":
+	case strings.HasPrefix(status, "EXECUTED") || status == "FILLED":
 		return "FILLED"
-	case strings.HasPrefix(u, "CANCELED") || strings.HasPrefix(u, "CANCELLED") ||
-		strings.HasPrefix(u, "RSN_DUST") || strings.HasPrefix(u, "RSN_PAUSE"):
+	case strings.HasPrefix(status, "CANCELED") || strings.HasPrefix(status, "CANCELLED") ||
+		strings.HasPrefix(status, "RSN_DUST") || strings.HasPrefix(status, "RSN_PAUSE"):
 		return "CANCELED"
-	case strings.HasPrefix(u, "INSUFFICIENT") || strings.HasPrefix(u, "RSN_") ||
-		u == "REJECTED":
+	case strings.HasPrefix(status, "INSUFFICIENT") || strings.HasPrefix(status, "RSN_") ||
+		status == "REJECTED":
 		return "REJECTED"
-	case u == "EXPIRED":
+	case status == "EXPIRED":
 		return "EXPIRED"
 	}
 	return ""
 }
 
 func bfxToStdMovementStatus(status string) string {
-	u := strings.ToUpper(strings.TrimSpace(status))
-	switch u {
+	switch status {
 	case "COMPLETED":
 		return "COMPLETED"
 	case "CANCELED", "CANCELLED":
@@ -611,24 +605,22 @@ func bfxToStdMovementStatus(status string) string {
 	case "PENDING", "PROCESSING", "SUBMITTED", "CONFIRMING", "OPEN":
 		return "PENDING"
 	}
-	return u
+	return status
 }
 
 func bfxFromStdOrder(side, orderType, timeInForce string, postOnly bool) (string, int, error) {
-	side = strings.ToUpper(strings.TrimSpace(side))
 	if side != "BUY" && side != "SELL" {
 		return "", 0, errors.New("bitfinex invalid side! " + side)
 	}
-	switch strings.ToUpper(strings.TrimSpace(orderType)) {
+	switch orderType {
 	case "LIMIT":
 		if postOnly {
-			tif := strings.ToUpper(strings.TrimSpace(timeInForce))
-			if tif != "" && tif != "GTC" {
+			if timeInForce != "" && timeInForce != "GTC" {
 				return "", 0, errors.New("bitfinex postOnly invalid timeInForce! " + timeInForce)
 			}
 			return "EXCHANGE LIMIT", bfxOrderFlagPostOnly, nil
 		}
-		switch strings.ToUpper(strings.TrimSpace(timeInForce)) {
+		switch timeInForce {
 		case "", "GTC":
 			return "EXCHANGE LIMIT", 0, nil
 		case "IOC":

@@ -96,11 +96,11 @@ func (bfx *Bitfinex) SpotLoadAllPairRule() (map[string]*SpotExchangePairRule, er
 	bfxUpdateCurrencyMap(symRows)
 	currencySet := make(map[string]bool, len(currencies)+len(symRows))
 	for _, code := range currencies {
-		currencySet[strings.ToUpper(code)] = true
+		currencySet[code] = true
 	}
 	for _, row := range symRows {
 		if len(row) > 0 {
-			currencySet[strings.ToUpper(row[0])] = true
+			currencySet[row[0]] = true
 		}
 	}
 
@@ -113,7 +113,7 @@ func (bfx *Bitfinex) SpotLoadAllPairRule() (map[string]*SpotExchangePairRule, er
 		if len(row) < 2 {
 			continue
 		}
-		pair := strings.ToUpper(bfxValString(row[0]))
+		pair := bfxValString(row[0])
 		var details []jsontext.Value
 		if err = json.Unmarshal(row[1], &details); err != nil || len(details) < 5 {
 			continue
@@ -132,7 +132,6 @@ func (bfx *Bitfinex) SpotLoadAllPairRule() (map[string]*SpotExchangePairRule, er
 	stdMap := make(map[string]string, len(pairs))
 	exchMap := make(map[string]string, len(pairs))
 	for _, rawPair := range pairs {
-		rawPair = strings.ToUpper(rawPair)
 		if rawPair == "" || strings.Contains(rawPair, "TEST") {
 			continue
 		}
@@ -271,7 +270,6 @@ func (bfx *Bitfinex) getBookRows(exchangeSymbol string, length int) ([][3]jsonNu
 }
 
 func (bfx *Bitfinex) SpotGetBBO(symbol string) (BestBidAsk, error) {
-	symbol = strings.ToUpper(strings.TrimSpace(symbol))
 	exchSymbol := bfx.getSpotSymbol(symbol)
 	if exchSymbol == "" {
 		return BestBidAsk{}, errors.New(bfx.Name() + " unknown symbol! " + symbol)
@@ -309,7 +307,6 @@ func (bfx *Bitfinex) SpotGetBBO(symbol string) (BestBidAsk, error) {
 }
 
 func (bfx *Bitfinex) SpotGetOrderBook(symbol string, depth int64) (*OrderBookDepth, error) {
-	symbol = strings.ToUpper(strings.TrimSpace(symbol))
 	exchSymbol := bfx.getSpotSymbol(symbol)
 	if exchSymbol == "" {
 		return nil, errors.New(bfx.Name() + " unknown symbol! " + symbol)
@@ -349,7 +346,6 @@ func (bfx *Bitfinex) SpotGetOrderBook(symbol string, depth int64) (*OrderBookDep
 }
 
 func (bfx *Bitfinex) SpotGetDepth(symbol string, depth int64) (*Depth, error) {
-	symbol = strings.ToUpper(strings.TrimSpace(symbol))
 	exchSymbol := bfx.getSpotSymbol(symbol)
 	if exchSymbol == "" {
 		return nil, errors.New(bfx.Name() + " unknown symbol! " + symbol)
@@ -436,19 +432,17 @@ func (bfx *Bitfinex) SpotGetAllAssets() (map[string]*SpotAsset, error) {
 func (bfx *Bitfinex) makeOrderRequest(symbol, cltId string, price, amt, qty decimal.Decimal,
 	side, timeInForce, orderType string, postOnly bool, bbo *BestBidAsk) (bfxOrderRequest, error) {
 	var req bfxOrderRequest
-	symbol = strings.ToUpper(strings.TrimSpace(symbol))
 	exchSymbol := bfx.getSpotSymbol(symbol)
 	if exchSymbol == "" {
 		return req, errors.New(bfx.Name() + " unknown symbol! " + symbol)
 	}
-	sideU := strings.ToUpper(strings.TrimSpace(side))
-	typeS, flags, err := bfxFromStdOrder(sideU, orderType, timeInForce, postOnly)
+	typeS, flags, err := bfxFromStdOrder(side, orderType, timeInForce, postOnly)
 	if err != nil {
 		return req, err
 	}
 	var baseQty decimal.Decimal
 	var priceS string
-	switch strings.ToUpper(strings.TrimSpace(orderType)) {
+	switch orderType {
 	case "LIMIT":
 		if !price.IsPositive() {
 			return req, errors.New(bfx.Name() + " limit price invalid!")
@@ -471,7 +465,7 @@ func (bfx *Bitfinex) makeOrderRequest(symbol, cltId string, price, amt, qty deci
 				bbo = &v
 			}
 			p := bbo.BidPrice
-			if sideU == "BUY" {
+			if side == "BUY" {
 				p = bbo.AskPrice
 			}
 			if !p.IsPositive() {
@@ -492,7 +486,7 @@ func (bfx *Bitfinex) makeOrderRequest(symbol, cltId string, price, amt, qty deci
 	if !baseQty.IsPositive() {
 		return req, errors.New(bfx.Name() + " qty too small!")
 	}
-	if sideU == "SELL" {
+	if side == "SELL" {
 		baseQty = baseQty.Neg()
 	}
 	req = bfxOrderRequest{
@@ -536,7 +530,7 @@ func (bfx *Bitfinex) SpotPlaceOrder(symbol, cltId string,
 	if err != nil || len(rows) == 0 {
 		return "", errors.New(bfx.Name() + " submit order resp empty!")
 	}
-	so := bfx.parseOrderRow(rows[0], nil, strings.ToUpper(strings.TrimSpace(symbol)))
+	so := bfx.parseOrderRow(rows[0], nil, symbol)
 	if so == nil || so.OrderId == "" {
 		return "", errors.New(bfx.Name() + " submit order id empty!")
 	}
@@ -554,9 +548,9 @@ func (bfx *Bitfinex) SpotPlaceOrderMultiple(orders []SpotPostOrder) ([]PostOrder
 	bboMap := make(map[string]*BestBidAsk)
 	for i := range orders {
 		o := &orders[i]
-		symbol := strings.ToUpper(strings.TrimSpace(o.Symbol))
+		symbol := o.Symbol
 		var bbo *BestBidAsk
-		if strings.EqualFold(o.Type, "MARKET") && o.Amt.IsPositive() {
+		if o.Type == "MARKET" && o.Amt.IsPositive() {
 			bbo = bboMap[symbol]
 			if bbo == nil {
 				v, err := bfx.SpotGetBBO(symbol)
@@ -746,7 +740,7 @@ func (bfx *Bitfinex) SpotCancelOrderMultiple(symbol string, orderIds, cltIds []s
 		}
 	}
 	if len(cltIds) > 0 {
-		ref, err := bfx.activeOrdersRef(strings.ToUpper(strings.TrimSpace(symbol)))
+		ref, err := bfx.activeOrdersRef(symbol)
 		if err != nil {
 			return err
 		}
@@ -847,7 +841,6 @@ func (bfx *Bitfinex) getOrderRowsRaw(ref string, body any) ([][]jsontext.Value, 
 }
 
 func (bfx *Bitfinex) findActiveSpotOrder(symbol, orderId, cltId string) (*SpotOrder, error) {
-	symbol = strings.ToUpper(strings.TrimSpace(symbol))
 	ref, err := bfx.activeOrdersRef(symbol)
 	if err != nil {
 		return nil, err
@@ -888,7 +881,6 @@ func (bfx *Bitfinex) findActiveSpotOrder(symbol, orderId, cltId string) (*SpotOr
 }
 
 func (bfx *Bitfinex) SpotGetOrder(symbol, orderId, cltId string) (*SpotOrder, error) {
-	symbol = strings.ToUpper(strings.TrimSpace(symbol))
 	if orderId == "" && cltId == "" {
 		return nil, errors.New(bfx.Name() + " orderId or cltId empty!")
 	}
@@ -975,7 +967,6 @@ func (bfx *Bitfinex) SpotGetOrder(symbol, orderId, cltId string) (*SpotOrder, er
 }
 
 func (bfx *Bitfinex) SpotGetOpenOrders(symbol string) ([]*SpotOrder, error) {
-	symbol = strings.ToUpper(strings.TrimSpace(symbol))
 	ref, err := bfx.activeOrdersRef(symbol)
 	if err != nil {
 		return nil, err
@@ -997,7 +988,6 @@ func (bfx *Bitfinex) SpotGetOpenOrders(symbol string) ([]*SpotOrder, error) {
 }
 
 func (bfx *Bitfinex) SpotGetFilledOrders(symbol string) ([]*SpotOrder, error) {
-	symbol = strings.ToUpper(strings.TrimSpace(symbol))
 	ref, err := bfx.historyOrdersRef(symbol)
 	if err != nil {
 		return nil, err
@@ -1037,17 +1027,16 @@ func (bfx *Bitfinex) SpotGetTradeFee(symbol string) (SpotTradeFee, error) {
 	takerStable := bfxValDecimal(feeInfo[1][1])
 	takerFiat := bfxValDecimal(feeInfo[1][2])
 	quote := ""
-	if rule := SpotGetExPairRule(bfx.Name(), strings.ToUpper(strings.TrimSpace(symbol))); rule != nil {
-		quote = strings.ToUpper(rule.Quote)
+	if rule := SpotGetExPairRule(bfx.Name(), symbol); rule != nil {
+		quote = rule.Quote
 	}
 	if quote == "" {
-		u := strings.ToUpper(strings.TrimSpace(symbol))
 		switch {
-		case strings.HasSuffix(u, "USDT"), strings.HasSuffix(u, "USDC"),
-			strings.HasSuffix(u, "DAI"), strings.HasSuffix(u, "TUSD"):
+		case strings.HasSuffix(symbol, "USDT"), strings.HasSuffix(symbol, "USDC"),
+			strings.HasSuffix(symbol, "DAI"), strings.HasSuffix(symbol, "TUSD"):
 			quote = "USDT"
-		case strings.HasSuffix(u, "USD"), strings.HasSuffix(u, "EUR"),
-			strings.HasSuffix(u, "GBP"), strings.HasSuffix(u, "JPY"):
+		case strings.HasSuffix(symbol, "USD"), strings.HasSuffix(symbol, "EUR"),
+			strings.HasSuffix(symbol, "GBP"), strings.HasSuffix(symbol, "JPY"):
 			quote = "USD"
 		default:
 			quote = "CRYPTO"
@@ -1068,7 +1057,7 @@ func (bfx *Bitfinex) SpotGetTradeFee(symbol string) (SpotTradeFee, error) {
 }
 
 func bfxIsExchangeOrderType(orderType string) bool {
-	return strings.HasPrefix(strings.ToUpper(strings.TrimSpace(orderType)), "EXCHANGE ")
+	return strings.HasPrefix(orderType, "EXCHANGE ")
 }
 
 func bfxNotificationSubRows(data jsontext.Value) ([][]jsontext.Value, error) {

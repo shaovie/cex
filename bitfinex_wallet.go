@@ -37,8 +37,8 @@ func (bfx *Bitfinex) getWallets() ([]bfxWallet, error) {
 			avail = balance
 		}
 		wallets = append(wallets, bfxWallet{
-			Type:     strings.ToLower(bfxValString(row[0])),
-			Currency: strings.ToUpper(bfxValString(row[1])),
+			Type:     bfxValString(row[0]),
+			Currency: bfxValString(row[1]),
 			Balance:  balance,
 			Avail:    avail,
 		})
@@ -77,7 +77,6 @@ func (bfx *Bitfinex) FundingGetAsset(symbol string) (FundingAsset, error) {
 	if err != nil {
 		return ret, err
 	}
-	symbol = strings.ToUpper(strings.TrimSpace(symbol))
 	wantCode := bfxStdToCurrency(symbol)
 	for _, w := range wallets {
 		if w.Type != "funding" {
@@ -102,7 +101,7 @@ func (bfx *Bitfinex) FundingGetAsset(symbol string) (FundingAsset, error) {
 }
 
 func bfxWalletName(v string) (string, bool) {
-	switch strings.ToUpper(strings.TrimSpace(v)) {
+	switch v {
 	case "", "SPOT", "EXCHANGE":
 		return "exchange", true
 	case "FUNDING":
@@ -125,7 +124,6 @@ func (bfx *Bitfinex) Transfer(symbol, from, to, typ, subAccount string, qty deci
 	if !ok {
 		return errors.New(bfx.Name() + " transfer unsupported to wallet! " + to)
 	}
-	typ = strings.ToUpper(strings.TrimSpace(typ))
 	switch typ {
 	case "", "NORMAL":
 	case "MASTER_TO_SUB", "SUB_TO_MASTER":
@@ -182,7 +180,7 @@ func (bfx *Bitfinex) getTxMethods() (map[string][]string, error) {
 		if len(row) < 2 {
 			continue
 		}
-		method := strings.ToUpper(bfxValString(row[0]))
+		method := bfxValString(row[0])
 		var codes []string
 		if err = json.Unmarshal(row[1], &codes); err != nil {
 			continue
@@ -195,13 +193,11 @@ func (bfx *Bitfinex) getTxMethods() (map[string][]string, error) {
 }
 
 func bfxNormalizeNetwork(v string) string {
-	v = strings.ToUpper(strings.TrimSpace(v))
 	repl := strings.NewReplacer("-", "", "_", "", " ", "")
 	return repl.Replace(v)
 }
 
 func bfxNetworkAlias(symbol, network string) string {
-	symbol = strings.ToUpper(strings.TrimSpace(symbol))
 	network = bfxNormalizeNetwork(network)
 	switch symbol {
 	case "USDT":
@@ -278,7 +274,6 @@ func bfxNetworkAlias(symbol, network string) string {
 }
 
 func (bfx *Bitfinex) resolveTxMethod(symbol, network string) (string, error) {
-	symbol = strings.ToUpper(strings.TrimSpace(symbol))
 	code := bfxStdToCurrency(symbol)
 	methods, err := bfx.getTxMethods()
 	if err != nil {
@@ -287,7 +282,7 @@ func (bfx *Bitfinex) resolveTxMethod(symbol, network string) (string, error) {
 	candidates := make([]string, 0, 4)
 	for method, codes := range methods {
 		for _, c := range codes {
-			if strings.EqualFold(c, code) || strings.EqualFold(bfxCurrencyToStd(c), symbol) {
+			if c == code || bfxCurrencyToStd(c) == symbol {
 				candidates = append(candidates, method)
 				break
 			}
@@ -296,11 +291,9 @@ func (bfx *Bitfinex) resolveTxMethod(symbol, network string) (string, error) {
 	if len(candidates) == 0 {
 		return "", errors.New(bfx.Name() + " unsupported withdrawal currency! " + symbol)
 	}
-	network = strings.TrimSpace(network)
 	if network != "" {
-		netUpper := strings.ToUpper(network)
 		for _, method := range candidates {
-			if method == netUpper || strings.EqualFold(method, network) {
+			if method == network {
 				return method, nil
 			}
 		}
@@ -311,8 +304,7 @@ func (bfx *Bitfinex) resolveTxMethod(symbol, network string) (string, error) {
 				}
 			}
 		}
-		if len(candidates) == 1 &&
-			(strings.EqualFold(network, symbol) || strings.EqualFold(network, code)) {
+		if len(candidates) == 1 && (network == symbol || network == code) {
 			return candidates[0], nil
 		}
 		return "", errors.New(bfx.Name() + " unsupported transfer method! " + symbol + "/" + network)
@@ -325,11 +317,10 @@ func (bfx *Bitfinex) resolveTxMethod(symbol, network string) (string, error) {
 
 func (bfx *Bitfinex) Withdrawal(symbol, addr, memo, chain string,
 	qty decimal.Decimal) (*WithdrawReturn, error) {
-	symbol = strings.ToUpper(strings.TrimSpace(symbol))
 	if !qty.IsPositive() {
 		return nil, errors.New(bfx.Name() + " withdrawal qty <= 0! " + qty.String())
 	}
-	if strings.TrimSpace(addr) == "" {
+	if addr == "" {
 		return nil, errors.New(bfx.Name() + " withdrawal address empty!")
 	}
 	method, err := bfx.resolveTxMethod(symbol, chain)
@@ -400,7 +391,7 @@ func (bfx *Bitfinex) getMovements(symbol string) ([]bfxMovement, error) {
 		}
 		m := bfxMovement{
 			Id:       bfxValString(row[0]),
-			Currency: strings.ToUpper(bfxValString(row[1])),
+			Currency: bfxValString(row[1]),
 			CTime:    bfxValInt64(row[5]) / 1000,
 			UTime:    bfxValInt64(row[6]) / 1000,
 			Status:   bfxValString(row[9]),
@@ -419,7 +410,6 @@ func (bfx *Bitfinex) getMovements(symbol string) ([]bfxMovement, error) {
 }
 
 func (bfx *Bitfinex) GetWithdrawalHistory(symbol string) ([]WithdrawResult, error) {
-	symbol = strings.ToUpper(strings.TrimSpace(symbol))
 	movements, err := bfx.getMovements(symbol)
 	if err != nil {
 		return nil, err
@@ -455,7 +445,6 @@ func (bfx *Bitfinex) GetWithdrawalHistory(symbol string) ([]WithdrawResult, erro
 }
 
 func (bfx *Bitfinex) GetDepositHistory(symbol string) ([]DepositResult, error) {
-	symbol = strings.ToUpper(strings.TrimSpace(symbol))
 	movements, err := bfx.getMovements(symbol)
 	if err != nil {
 		return nil, err
@@ -486,7 +475,6 @@ func (bfx *Bitfinex) GetDepositHistory(symbol string) ([]DepositResult, error) {
 }
 
 func (bfx *Bitfinex) GetDepositAddress(symbol, network string) ([]DepositAddress, error) {
-	symbol = strings.ToUpper(strings.TrimSpace(symbol))
 	method, err := bfx.resolveTxMethod(symbol, network)
 	if err != nil {
 		return nil, err
@@ -510,7 +498,7 @@ func (bfx *Bitfinex) GetDepositAddress(symbol, network string) ([]DepositAddress
 	address := bfxValString(row[4])
 	poolAddress := bfxValString(row[5])
 	ret := DepositAddress{
-		Network: strings.ToUpper(bfxValString(row[1])),
+		Network: bfxValString(row[1]),
 		Addr:    address,
 	}
 	if poolAddress != "" {
@@ -564,7 +552,7 @@ func (bfx *Bitfinex) GetWalletAllAssetInfo() (map[string]*WalletAssetInfo, error
 		if len(row) < 3 {
 			continue
 		}
-		method := strings.ToUpper(bfxValString(row[0]))
+		method := bfxValString(row[0])
 		statusMap[method] = txStatus{
 			dep: bfxValInt64(row[1]) == 1,
 			wd:  bfxValInt64(row[2]) == 1,
@@ -575,7 +563,7 @@ func (bfx *Bitfinex) GetWalletAllAssetInfo() (map[string]*WalletAssetInfo, error
 		if len(row) < 2 {
 			continue
 		}
-		code := strings.ToUpper(bfxValString(row[0]))
+		code := bfxValString(row[0])
 		var vals []jsonNumber
 		if err = json.Unmarshal(row[1], &vals); err == nil && len(vals) >= 2 {
 			if fee, e := decimal.NewFromString(vals[1].String()); e == nil {
@@ -589,14 +577,13 @@ func (bfx *Bitfinex) GetWalletAllAssetInfo() (map[string]*WalletAssetInfo, error
 		if len(row) < 2 {
 			continue
 		}
-		method := strings.ToUpper(bfxValString(row[0]))
+		method := bfxValString(row[0])
 		var codes []string
 		if err = json.Unmarshal(row[1], &codes); err != nil {
 			continue
 		}
 		st := statusMap[method]
 		for _, code := range codes {
-			code = strings.ToUpper(code)
 			symbol := bfxCurrencyToStd(code)
 			if symbol == "" {
 				continue

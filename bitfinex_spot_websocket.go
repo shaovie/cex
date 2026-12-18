@@ -272,7 +272,6 @@ func (bfx *Bitfinex) parsePublicSubSpecs(channels []string) []bfxWsSubSpec {
 		if !ok || symList == "" {
 			continue
 		}
-		head = strings.ToLower(strings.TrimSpace(head))
 		var spec bfxWsSubSpec
 		switch {
 		case head == "bbo":
@@ -305,7 +304,7 @@ func (bfx *Bitfinex) parsePublicSubSpecs(channels []string) []bfxWsSubSpec {
 			continue
 		}
 		for _, v := range strings.Split(symList, ",") {
-			std := strings.ToUpper(strings.TrimSpace(v))
+			std := v
 			if std == "" {
 				continue
 			}
@@ -1011,7 +1010,7 @@ func (bfx *Bitfinex) handlePrivateWallets(payload jsontext.Value, skipZero bool,
 }
 
 func (bfx *Bitfinex) emitPrivateWallet(row []jsontext.Value, skipZero bool, ch chan<- any) {
-	if len(row) < 5 || strings.ToLower(bfxValString(row[0])) != "exchange" {
+	if len(row) < 5 || bfxValString(row[0]) != "exchange" {
 		return
 	}
 	symbol := bfxCurrencyToStd(bfxValString(row[1]))
