@@ -272,6 +272,7 @@ func init() {
 	CexList["aster"] = "Aster"
 	CexList["bnalpha"] = "BnAlpha"
 	CexList["caex"] = "Caex"
+	CexList["bitfinex"] = "Bitfinex"
 
 	CexSXList = make(map[string]string)
 	CexSXList["binance"] = "BN"
@@ -281,13 +282,14 @@ func init() {
 	CexSXList["bigone"] = "BO"
 	CexSXList["kraken"] = "KK"
 	CexSXList["mexc"] = "MC"
-	CexSXList["ktx"] = "KTX"
+	CexSXList["ktx"] = "KT"
 	CexSXList["safetrade"] = "ST"
 	CexSXList["kucoin"] = "KC"
 	CexSXList["bitget"] = "BG"
 	CexSXList["aster"] = "AS"
 	CexSXList["bnalpha"] = "BA"
 	CexSXList["caex"] = "CA"
+	CexSXList["bitfinex"] = "BF"
 
 	CexFeeCoinMap = make(map[string]string)
 	CexFeeCoinMap["gate"] = "GT"
@@ -339,6 +341,8 @@ func New(cexName, account, apikey, secretkey, passwd, localIp string) (Exchanger
 		cexObj, err = NewKraken(account, apikey, secretkey, localIp)
 	} else if cexName == "caex" {
 		cexObj, err = NewCaex(account, apikey, secretkey, localIp)
+	} else if cexName == "bitfinex" {
+		cexObj, err = NewBitfinex(account, apikey, secretkey, localIp)
 	} else {
 		return nil, errors.New("unknown cex platform : " + cexName)
 	}
