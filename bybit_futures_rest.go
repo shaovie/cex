@@ -40,7 +40,6 @@ type bybitFuturesPosition struct {
 	Side          string `json:"side"`
 	PositionIdx   int    `json:"positionIdx"`
 	AvgPrice      string `json:"avgPrice"`
-	EntryPrice    string `json:"entryPrice"`
 	Leverage      string `json:"leverage"`
 	LiqPrice      string `json:"liqPrice"`
 	Size          string `json:"size"`
@@ -141,7 +140,7 @@ func (bb *Bybit) toStdFuturesPosition(o *bybitFuturesPosition) *FuturesPosition 
 	} else if o.PositionIdx == 2 { // 双向持仓
 		mode, side = 1, "SELL"
 	}
-	entryPrice, _ := decimal.NewFromString(o.EntryPrice)
+	entryPrice, _ := decimal.NewFromString(o.AvgPrice)
 	liqPrice, _ := decimal.NewFromString(o.LiqPrice)
 	positionQty, _ := decimal.NewFromString(o.Size)
 	unrealisedPnl, _ := decimal.NewFromString(o.UnrealisedPnl)
