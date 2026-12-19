@@ -211,6 +211,10 @@ type Exchanger interface {
 	UnifiedWsClose()
 	UnifiedWsIsClosed() bool
 
+	//= api limit
+	// SetApiLimit 调整子账户API限频 For bybit
+	SetApiLimit(list []BybitApiLimit) ([]BybitApiLimitResult, error)
+
 	//= wallet
 	// chain: TRX/MOB
 	// memo is key at Kraken

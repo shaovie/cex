@@ -238,6 +238,11 @@ func (us *Unsupported) UnifiedWsLoop(ch chan<- any)          {}
 func (us *Unsupported) UnifiedWsClose()                      {}
 func (us *Unsupported) UnifiedWsIsClosed() bool              { return true }
 
+// api limit
+func (us *Unsupported) SetApiLimit(list []BybitApiLimit) ([]BybitApiLimitResult, error) {
+	return nil, errors.New("not support")
+}
+
 // wallet
 func (us *Unsupported) Withdrawal(symbol, addr, memo, chain string, qty decimal.Decimal) (*WithdrawReturn, error) {
 	return nil, errors.New("not support")
