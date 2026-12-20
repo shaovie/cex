@@ -474,7 +474,7 @@ func (bn *Binance) FuturesGetKLine(typ, symbol, interval string,
 }
 func (bn *Binance) FuturesPlaceOrder(typ, symbol, clientId string, /*BTCUSDT*/
 	price, qty decimal.Decimal, side, orderType, timeInForce, positionMode string,
-	tradeMode /*全仓:0/逐仓:1*/, reduceOnly int) (string, error) {
+	tradeMode /*全仓:0/逐仓:1*/, reduceOnly int, _ bool) (string, error) {
 	if typ == "CM" {
 		if strings.Index(symbol, "_") == -1 {
 			symbol += "_PERP"

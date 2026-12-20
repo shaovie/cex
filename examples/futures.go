@@ -114,7 +114,7 @@ func testRest(cexObj cex.Exchanger, typ string) {
 		ilog.Rinfo("switch trade mode fail: %s", err.Error())
 	}
 	orderId, err := cexObj.FuturesPlaceOrder(typ, "BTCUSDT", cltId,
-		price, qty, "BUY", "LIMIT", "GTC", "BOTH", 0, 0)
+		price, qty, "BUY", "LIMIT", "GTC", "BOTH", 0, 0, false)
 	if err != nil {
 		ilog.Rinfo("place order fail: %s", err.Error())
 	} else {

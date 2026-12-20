@@ -199,7 +199,7 @@ func (bb *Bybit) toStdFuturesOrder(o *bybitFuturesOrder, category string) *Futur
 
 func (bb *Bybit) futuresOrderParams(symbol, cltId string, price, qty decimal.Decimal,
 	side, orderType, timeInForce, positionMode string,
-	reduceOnly int) (map[string]any, error) {
+	reduceOnly int, preventSelfTrade bool) (map[string]any, error) {
 	if !qty.IsPositive() {
 		return nil, errors.New(bb.Name() + " qty must be positive! " + qty.String())
 	}
@@ -246,6 +246,9 @@ func (bb *Bybit) futuresOrderParams(symbol, cltId string, price, qty decimal.Dec
 	}
 	if reduceOnly == 1 && positionIdx == 0 {
 		params["reduceOnly"] = true
+	}
+	if preventSelfTrade {
+		params["smpType"] = "CancelTaker"
 	}
 	return params, nil
 }
@@ -492,12 +495,12 @@ func (bb *Bybit) FuturesGetAllAssets(typ string) (map[string]*FuturesAsset, erro
 }
 func (bb *Bybit) FuturesPlaceOrder(typ, symbol, cltId string, /*BTCUSDT*/
 	price, qty decimal.Decimal, side, orderType, timeInForce, positionMode string,
-	tradeMode /*全仓:0/逐仓:1*/, reduceOnly int) (string, error) {
+	tradeMode /*全仓:0/逐仓:1*/, reduceOnly int, preventSelfTrade bool) (string, error) {
 	if tradeMode != 0 && tradeMode != 1 {
 		return "", errors.New(bb.Name() + " invalid trade mode! " + strconv.Itoa(tradeMode))
 	}
 	params, err := bb.futuresOrderParams(symbol, cltId, price, qty, side, orderType,
-		timeInForce, positionMode, reduceOnly)
+		timeInForce, positionMode, reduceOnly, preventSelfTrade)
 	if err != nil {
 		return "", err
 	}
@@ -530,7 +533,8 @@ func (bb *Bybit) FuturesPlaceOrderMultipleSupported() bool {
 }
 
 // FuturesPlaceOrderMultiple 批量下单: linear/inverse每批最多20单, 支持部分成功
-func (bb *Bybit) FuturesPlaceOrderMultiple(typ string, orders []FuturesPostOrder) ([]PostOrderResult, error) {
+func (bb *Bybit) FuturesPlaceOrderMultiple(typ string, orders []FuturesPostOrder,
+	preventSelfTrade bool) ([]PostOrderResult, error) {
 	if len(orders) == 0 {
 		return nil, errors.New(bb.Name() + " orders empty!")
 	}
@@ -539,7 +543,7 @@ func (bb *Bybit) FuturesPlaceOrderMultiple(typ string, orders []FuturesPostOrder
 	for i := range orders {
 		o := &orders[i]
 		params, err := bb.futuresOrderParams(o.Symbol, o.ClientId, o.Price, o.Qty,
-			o.Side, o.Type, o.TimeInForce, o.PositionMode, o.ReduceOnly)
+			o.Side, o.Type, o.TimeInForce, o.PositionMode, o.ReduceOnly, preventSelfTrade)
 		if err != nil {
 			return nil, err
 		}

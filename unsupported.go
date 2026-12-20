@@ -168,10 +168,11 @@ func (us *Unsupported) FuturesQtyToSize(typ, symbol string, qty decimal.Decimal)
 }
 func (us *Unsupported) FuturesPlaceOrder(typ, symbol, clientId string,
 	price, qty decimal.Decimal, side, orderType, timeInForce, positionMode string,
-	tradeMode /*全仓:0/逐仓:1*/, reduceOnly int) (string, error) {
+	tradeMode /*全仓:0/逐仓:1*/, reduceOnly int, preventSelfTrade bool) (string, error) {
 	return "", errors.New("not support")
 }
-func (us *Unsupported) FuturesPlaceOrderMultiple(typ string, orders []FuturesPostOrder) ([]PostOrderResult, error) {
+func (us *Unsupported) FuturesPlaceOrderMultiple(typ string, orders []FuturesPostOrder,
+	preventSelfTrade bool) ([]PostOrderResult, error) {
 	return nil, errors.New("not support")
 }
 func (us *Unsupported) FuturesPlaceOrderMultipleSupported() bool { return false }

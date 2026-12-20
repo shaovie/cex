@@ -142,11 +142,12 @@ type Exchanger interface {
 	// CM中 qty为合约张数, positionMode=BOTH,LONG/SHORT
 	FuturesPlaceOrder(typ, symbol, clientId string,
 		price, qty decimal.Decimal, side, orderType, timeInForce, positionMode string,
-		tradeMode /*全仓:0/逐仓:1*/, reduceOnly int) (string, error)
+		tradeMode /*全仓:0/逐仓:1*/, reduceOnly int, preventSelfTrade bool) (string, error)
 	// 批量下单: aster (支持部分成功, 一次最多5单)
 	FuturesPlaceOrderMultipleSupported() bool
 	// 返回下单成功的结果(顺序不保证), error并不代表全部失败，结果为空才是全部失败
-	FuturesPlaceOrderMultiple(typ string, orders []FuturesPostOrder) ([]PostOrderResult, error)
+	FuturesPlaceOrderMultiple(typ string, orders []FuturesPostOrder,
+		preventSelfTrade bool) ([]PostOrderResult, error)
 	FuturesGetOrder(typ, symbol, orderId, cltId string) (*FuturesOrder, error)
 	// symbol 为空取所有的
 	FuturesGetOpenOrders(typ, symbol string) ([]*FuturesOrder, error)
