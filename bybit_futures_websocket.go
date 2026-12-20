@@ -449,7 +449,8 @@ func (bb *Bybit) futuresWsHandlePosition(data []byte, ch chan<- any) {
 
 func (bb *Bybit) futuresWsHandleWallet(data []byte, ch chan<- any) {
 	wallets := []struct {
-		Coin []struct {
+		TotalAvailableBalance decimal.Decimal `json:"totalAvailableBalance"`
+		Coin                  []struct {
 			Symbol  string          `json:"coin"`
 			Balance decimal.Decimal `json:"walletBalance"`
 		} `json:"coin"`
@@ -463,10 +464,14 @@ func (bb *Bybit) futuresWsHandleWallet(data []byte, ch chan<- any) {
 			if coin.Symbol == "" {
 				continue
 			}
+			avail := coin.Balance
+			if coin.Symbol == "USDT" || coin.Symbol == "USDC" {
+				avail = wallets[i].TotalAvailableBalance
+			}
 			ch <- &FuturesAsset{
 				Symbol:            coin.Symbol,
 				Total:             coin.Balance,
-				Avail:             coin.Balance,
+				Avail:             avail,
 				MaxWithdrawAmount: decimal.NewFromInt(-999999999),
 			}
 		}

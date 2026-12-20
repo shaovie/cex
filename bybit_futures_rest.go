@@ -449,7 +449,8 @@ func (bb *Bybit) FuturesGetAllAssets(typ string) (map[string]*FuturesAsset, erro
 		Msg    string `json:"retMsg"`
 		Result struct {
 			List []struct {
-				Coin []struct {
+				TotalAvailableBalance decimal.Decimal `json:"totalAvailableBalance"`
+				Coin                  []struct {
 					Symbol  string          `json:"coin"`
 					Balance decimal.Decimal `json:"walletBalance"`
 				} `json:"coin"`
@@ -475,9 +476,13 @@ func (bb *Bybit) FuturesGetAllAssets(typ string) (map[string]*FuturesAsset, erro
 			if as.Symbol == "" {
 				continue
 			}
+			avail := as.Balance
+			if typ == "UM" {
+				avail = v.TotalAvailableBalance
+			}
 			assetsMap[as.Symbol] = &FuturesAsset{
 				Symbol:            as.Symbol,
-				Avail:             as.Balance,
+				Avail:             avail,
 				Total:             as.Balance,
 				MaxWithdrawAmount: decimal.NewFromInt(-999999999),
 			}
