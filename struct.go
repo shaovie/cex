@@ -225,15 +225,16 @@ type SpotPostOrder struct {
 	Amt         decimal.Decimal
 }
 type FuturesPostOrder struct {
-	Symbol       string // BTCUSDT
-	ClientId     string
-	Side         string
-	Type         string // LIMIT/MARKET
-	TimeInForce  string
-	Price        decimal.Decimal
-	Qty          decimal.Decimal
-	PositionMode string // BOTH/LONG/SHORT
-	ReduceOnly   int    // 1: reduceOnly=true
+	Symbol           string // BTCUSDT
+	ClientId         string
+	Side             string
+	Type             string // LIMIT/MARKET
+	TimeInForce      string
+	Price            decimal.Decimal
+	Qty              decimal.Decimal
+	PositionMode     string // BOTH/LONG/SHORT
+	ReduceOnly       int    // 1: reduceOnly=true
+	PreventSelfTrade bool
 }
 
 // PostOrderResult 批量下单结果(顺序不保证)

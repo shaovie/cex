@@ -232,8 +232,7 @@ func (as *Aster) FuturesPlaceOrderMultipleSupported() bool {
 
 // FuturesPlaceOrderMultiple 批量下单: aster一次最多5单, 超过单次上限自动分批
 // 返回数组里每单可能成功或失败, 只要有成功的就算成功; 某一批失败立刻返回错误
-func (as *Aster) FuturesPlaceOrderMultiple(typ string, orders []FuturesPostOrder,
-	preventSelfTrade bool) ([]PostOrderResult, error) {
+func (as *Aster) FuturesPlaceOrderMultiple(typ string, orders []FuturesPostOrder) ([]PostOrderResult, error) {
 	if len(orders) == 0 {
 		return nil, errors.New(as.Name() + " orders empty!")
 	}
@@ -243,7 +242,7 @@ func (as *Aster) FuturesPlaceOrderMultiple(typ string, orders []FuturesPostOrder
 		if end > len(orders) {
 			end = len(orders)
 		}
-		batchRes, err := as.futuresPlaceOrderMultiple(orders[i:end], preventSelfTrade)
+		batchRes, err := as.futuresPlaceOrderMultiple(orders[i:end])
 		res = append(res, batchRes...)
 		if err != nil {
 			return res, err
@@ -251,8 +250,7 @@ func (as *Aster) FuturesPlaceOrderMultiple(typ string, orders []FuturesPostOrder
 	}
 	return res, nil
 }
-func (as *Aster) futuresPlaceOrderMultiple(orders []FuturesPostOrder,
-	preventSelfTrade bool) ([]PostOrderResult, error) {
+func (as *Aster) futuresPlaceOrderMultiple(orders []FuturesPostOrder) ([]PostOrderResult, error) {
 	type BatchOrder struct {
 		Symbol           string `json:"symbol"`
 		Side             string `json:"side"`
@@ -278,7 +276,7 @@ func (as *Aster) futuresPlaceOrderMultiple(orders []FuturesPostOrder,
 			Quantity:         orders[i].Qty.String(),
 			NewClientOrderId: orders[i].ClientId,
 		}
-		if preventSelfTrade {
+		if orders[i].PreventSelfTrade {
 			po.StpMode = "EXPIRE_TAKER"
 		}
 		if orders[i].Type == "LIMIT" {

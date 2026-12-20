@@ -171,8 +171,7 @@ func (us *Unsupported) FuturesPlaceOrder(typ, symbol, clientId string,
 	tradeMode /*全仓:0/逐仓:1*/, reduceOnly int, preventSelfTrade bool) (string, error) {
 	return "", errors.New("not support")
 }
-func (us *Unsupported) FuturesPlaceOrderMultiple(typ string, orders []FuturesPostOrder,
-	preventSelfTrade bool) ([]PostOrderResult, error) {
+func (us *Unsupported) FuturesPlaceOrderMultiple(typ string, orders []FuturesPostOrder) ([]PostOrderResult, error) {
 	return nil, errors.New("not support")
 }
 func (us *Unsupported) FuturesPlaceOrderMultipleSupported() bool { return false }

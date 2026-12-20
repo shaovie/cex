@@ -533,8 +533,7 @@ func (bb *Bybit) FuturesPlaceOrderMultipleSupported() bool {
 }
 
 // FuturesPlaceOrderMultiple 批量下单: linear/inverse每批最多20单, 支持部分成功
-func (bb *Bybit) FuturesPlaceOrderMultiple(typ string, orders []FuturesPostOrder,
-	preventSelfTrade bool) ([]PostOrderResult, error) {
+func (bb *Bybit) FuturesPlaceOrderMultiple(typ string, orders []FuturesPostOrder) ([]PostOrderResult, error) {
 	if len(orders) == 0 {
 		return nil, errors.New(bb.Name() + " orders empty!")
 	}
@@ -543,7 +542,7 @@ func (bb *Bybit) FuturesPlaceOrderMultiple(typ string, orders []FuturesPostOrder
 	for i := range orders {
 		o := &orders[i]
 		params, err := bb.futuresOrderParams(o.Symbol, o.ClientId, o.Price, o.Qty,
-			o.Side, o.Type, o.TimeInForce, o.PositionMode, o.ReduceOnly, preventSelfTrade)
+			o.Side, o.Type, o.TimeInForce, o.PositionMode, o.ReduceOnly, o.PreventSelfTrade)
 		if err != nil {
 			return nil, err
 		}
