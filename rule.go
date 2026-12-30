@@ -156,6 +156,9 @@ func FuturesUpdateExPairRule(cexName, typ string) error {
 
 // 计算 0.1 的 n 次方
 func PowOneTenth(n int) decimal.Decimal {
+	if n <= 0 {
+		return decimal.Zero
+	}
 	b01 := decimal.NewFromFloat(0.1)
 	b1 := decimal.NewFromInt(1)
 	for range n {

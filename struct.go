@@ -79,6 +79,9 @@ type SpotExchangePairRule struct {
 }
 
 func (exp *SpotExchangePairRule) AdjustPrice(v decimal.Decimal) decimal.Decimal {
+	if !exp.PriceTickSize.IsPositive() {
+		return decimal.Zero
+	}
 	if v.LessThan(exp.MinPrice) || v.GreaterThan(exp.MaxPrice) {
 		return decimal.Decimal{}
 	}
@@ -88,7 +91,15 @@ func (exp *SpotExchangePairRule) AdjustQty(price, v decimal.Decimal) decimal.Dec
 	if v.LessThan(exp.MinOrderQty) || v.GreaterThan(exp.MaxOrderQty) {
 		return decimal.Decimal{}
 	}
-	ret := v.Div(exp.QtyStep).Floor().Mul(exp.QtyStep)
+	var ret decimal.Decimal
+	switch {
+	case exp.QtyStep.IsZero():
+		ret = v.Truncate(0)
+	case exp.QtyStep.IsNegative():
+		return decimal.Zero
+	default:
+		ret = v.Div(exp.QtyStep).Floor().Mul(exp.QtyStep)
+	}
 	if price.IsPositive() && exp.MinNotional.IsPositive() &&
 		price.Mul(ret).LessThan(exp.MinNotional) {
 		return decimal.Zero
